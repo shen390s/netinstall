@@ -148,6 +148,11 @@ printf '%s\n' "mount $*" >> "$FAKE_LOG"
 EOF
 chmod +x "$fakebin/setup-disk" "$fakebin/lsblk" "$fakebin/mount"
 
+# sysroot seam for the remount + grub-default append
+remount_root=$(mktemp -d) || exit 1
+mkdir -p "$remount_root/etc/default"
+export DISK_PREP_SYSROOT="$remount_root"
+
 export FAKE_LOG="$fakelog"
 export PATH="$fakebin:$PATH"
 
@@ -165,9 +170,11 @@ assert_return_ok "non-dry-run wrapper returns 0" "$st"
 assert_contains "non-dry-run executes setup-disk" \
     "setup-disk -m sys /dev/sda" "$(cat "$fakelog")"
 assert_contains "non-dry-run re-mounts the root partition" \
-    "mount /dev/sda2 /mnt" "$(cat "$fakelog")"
+    "mount /dev/sda2" "$(cat "$fakelog")"
+assert_contains "non-dry-run pins grub default to stage1" \
+    "GRUB_DEFAULT=0" "$(cat "$remount_root/etc/default/grub")"
 
-rm -rf "$tmpdir" "$fakebin"
+rm -rf "$tmpdir" "$fakebin" "$remount_root"
 
 # ---------------------------------------------------------------------------
 # Summary

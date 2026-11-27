@@ -35,6 +35,7 @@
 # All functions are POSIX sh (busybox ash compatible); no bashisms.
 
 DISK_PREP_DISK_LIB=${DISK_PREP_DISK_LIB:-/usr/local/sbin/lib/disk.sh}
+DISK_PREP_SYSROOT=${DISK_PREP_SYSROOT:-/mnt}
 
 # Reuse the stable-id resolution helper (disk.sh -> disk_resolve_by_id).
 . "$DISK_PREP_DISK_LIB"
@@ -134,7 +135,11 @@ disk_prep_remount() {
         echo "disk-prep: no ext4 root partition found on /dev/$_dev" >&2
         return 1
     }
-    mount "/dev/$_root" /mnt
+    mount "/dev/$_root" "$DISK_PREP_SYSROOT" || return $?
+    # Pin stage1 as the grub default. setup-disk's generated grub.cfg already
+    # leaves Alpine as the first (only) entry, but record it explicitly so any
+    # future grub-mkconfig keeps booting stage1 first.
+    printf 'GRUB_DEFAULT=0\n' >> "$DISK_PREP_SYSROOT/etc/default/grub" 2>/dev/null || true
 }
 
 # disk_prep_run <disk_id> <firmware> [by_id_dir]
