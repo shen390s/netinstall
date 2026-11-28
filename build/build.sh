@@ -190,5 +190,20 @@ build_assemble_run() {
 
 # Run only when executed as `build.sh` (not when sourced by a test).
 case "${0##*/}" in
-    build.sh) build_assemble_run "$@" ;;
+    build.sh)
+        # Load an optional build settings file: build.conf in the repo root, or
+        # the path in BUILD_CONFIG. Shell-sourceable; sets DEFAULT_SSH_KEY /
+        # DEFAULT_PROXY_* consumed by the defaults injection.
+        if [ -n "${BUILD_CONFIG:-}" ]; then
+            if [ -r "$BUILD_CONFIG" ]; then
+                . "$BUILD_CONFIG"
+            else
+                printf 'build: BUILD_CONFIG not readable: %s\n' "$BUILD_CONFIG" >&2
+                exit 1
+            fi
+        elif [ -r "${REPO_ROOT:-.}/build.conf" ]; then
+            . "${REPO_ROOT:-.}/build.conf"
+        fi
+        build_assemble_run "$@"
+        ;;
 esac

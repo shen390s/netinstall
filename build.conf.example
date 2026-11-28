@@ -1,0 +1,16 @@
+# Build settings for stage0-netboot-image.
+#
+# Copy this file to `build.conf` (repo root) and edit it — build.sh sources it
+# automatically. Alternatively, set BUILD_CONFIG=/path/to/file to point at a
+# different location.
+#
+# These pre-fill the stage0 menu's SSH-key and proxy prompts. Empty means "no
+# default" (prompt stays empty and the operator fills it in manually).
+
+DEFAULT_SSH_KEY=''
+
+DEFAULT_PROXY_HTTP=''
+DEFAULT_PROXY_HTTPS=''
+DEFAULT_PROXY_ALL=''
+DEFAULT_PROXY_NO=''
+DEFAULT_PROXY_GITHUB=''
