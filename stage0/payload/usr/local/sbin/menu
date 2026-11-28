@@ -15,6 +15,7 @@
 # ---------------------------------------------------------------------------
 MENU_OS_CATALOG=${MENU_OS_CATALOG:-/etc/netinstall/os-catalog.json}
 MENU_CONFIG_SCHEMA=${MENU_CONFIG_SCHEMA:-/etc/netinstall/config.schema.json}
+MENU_DEFAULTS=${MENU_DEFAULTS:-/etc/netinstall/defaults.conf}
 
 # Global wipe guard, set by menu_config_emit: "confirmed" or "unconfirmed".
 MENU_WIPE_GUARD=
@@ -378,6 +379,10 @@ menu_main() {
     MENU_TMPDIR=$(mktemp -d) || return 1
     trap 'rm -rf "$MENU_TMPDIR"' EXIT HUP INT TERM
 
+    # Load build-time defaults (default SSH key / proxy) baked into the image,
+    # if present. They pre-fill the corresponding prompts.
+    [ -r "$MENU_DEFAULTS" ] && . "$MENU_DEFAULTS"
+
     # Keep a handle on the real terminal. dialog draws its widgets on stdout,
     # but the helpers below run inside command substitutions (so stdout is the
     # pipe that captures the chosen value). Send dialog's stdout to fd 3 — the
@@ -440,7 +445,7 @@ EOF
     # --- Credentials ---------------------------------------------------------
     _user=$(menu_dialog_input "Username (leave empty to skip)" "") || return 1
     _pass=$(menu_dialog_input "Password (leave empty to skip)" "") || return 1
-    _ssh_key=$(menu_dialog_input "SSH public key (leave empty to skip)" "") || return 1
+    _ssh_key=$(menu_dialog_input "SSH public key (leave empty to skip)" "${DEFAULT_SSH_KEY:-}") || return 1
     _ssh_port=$(menu_dialog_input "SSH port" "22") || return 1
 
     # --- Network -------------------------------------------------------------
@@ -453,11 +458,11 @@ EOF
     fi
 
     # --- Proxy ---------------------------------------------------------------
-    _px_http=$(menu_dialog_input "HTTP proxy (leave empty to skip)" "") || return 1
-    _px_https=$(menu_dialog_input "HTTPS proxy (leave empty to skip)" "") || return 1
-    _px_all=$(menu_dialog_input "All-protocol proxy (leave empty to skip)" "") || return 1
-    _px_no=$(menu_dialog_input "No-proxy hosts, comma-separated (leave empty to skip)" "") || return 1
-    _px_github=$(menu_dialog_input "GitHub proxy mirror (leave empty to skip)" "") || return 1
+    _px_http=$(menu_dialog_input "HTTP proxy (leave empty to skip)" "${DEFAULT_PROXY_HTTP:-}") || return 1
+    _px_https=$(menu_dialog_input "HTTPS proxy (leave empty to skip)" "${DEFAULT_PROXY_HTTPS:-}") || return 1
+    _px_all=$(menu_dialog_input "All-protocol proxy (leave empty to skip)" "${DEFAULT_PROXY_ALL:-}") || return 1
+    _px_no=$(menu_dialog_input "No-proxy hosts, comma-separated (leave empty to skip)" "${DEFAULT_PROXY_NO:-}") || return 1
+    _px_github=$(menu_dialog_input "GitHub proxy mirror (leave empty to skip)" "${DEFAULT_PROXY_GITHUB:-}") || return 1
 
     # --- Full-wipe confirmation ---------------------------------------------
     if menu_yesno "Wipe ALL data on:\n\n  ID:     $_disk_id\n  Model:  $_disk_model\n  Serial: $_disk_serial\n  Size:   $_disk_size\n\nThis is irreversible. Continue?"; then

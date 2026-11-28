@@ -58,6 +58,7 @@ $_p/usr/local/sbin/lib/disk.sh /usr/local/sbin/lib/disk.sh
 $_p/usr/local/sbin/lib/proxy.sh /usr/local/sbin/lib/proxy.sh
 $_p/etc/netinstall/config.schema.json /etc/netinstall/config.schema.json
 $_p/etc/netinstall/os-catalog.json /etc/netinstall/os-catalog.json
+$_p/etc/netinstall/defaults.conf /etc/netinstall/defaults.conf
 $_p/etc/local.d/stage0.start /etc/local.d/stage0.start
 $_b/reinstall.sh /reinstall/reinstall.sh
 $_b/trans.sh /reinstall/trans.sh
@@ -108,6 +109,15 @@ EOF
     done <<EOF
 $_map
 EOF
+
+    # Override the baked defaults with a build-generated file when provided.
+    if [ -n "${DEFAULTS_FILE:-}" ]; then
+        [ -r "$DEFAULTS_FILE" ] || {
+            printf 'build-initramfs: DEFAULTS_FILE not readable: %s\n' "$DEFAULTS_FILE" >&2
+            return 1
+        }
+        printf 'cp %s %s/etc/netinstall/defaults.conf\n' "$DEFAULTS_FILE" "$_stage"
+    fi
 
     # Normalize +x on every command-invoked script (menu/disk-prep/rescue are
     # committed 0644; the others are +x but normalized for idempotency).

@@ -128,6 +128,17 @@ else
     fail "boot hook file is present" "missing $hook_file"
 fi
 assert_contains "plan stages the boot hook" "/etc/local.d/stage0.start" "$plan"
+assert_contains "plan stages the defaults file" "/etc/netinstall/defaults.conf" "$plan"
+
+# DEFAULTS_FILE override: when set, the plan copies it over the baked defaults.
+defaults_file="$tmpdir/custom-defaults.conf"
+printf "DEFAULT_SSH_KEY='custom'\n" > "$defaults_file"
+export DEFAULTS_FILE="$defaults_file"
+plan_def=$(build_initramfs_plan 2>"$tmpdir/plan-def.err"); st_def=$?
+assert_return_ok "build_initramfs_plan with DEFAULTS_FILE returns 0" "$st_def"
+assert_contains "plan copies the custom defaults file" \
+    "cp $defaults_file $APKOVL_STAGE/etc/netinstall/defaults.conf" "$plan_def"
+unset DEFAULTS_FILE
 
 # ---------------------------------------------------------------------------
 # (4) DRY_RUN=1 performs no install / no mkinitfs

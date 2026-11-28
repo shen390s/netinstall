@@ -173,6 +173,38 @@ for missing_out in "$OUT_DIR/netboot" "$OUT_DIR/iso" "$OUT_DIR/initramfs-stage0"
     fi
 done
 
+# ---------------------------------------------------------------------------
+# (6) build-time defaults (DEFAULT_SSH_KEY / DEFAULT_PROXY_*) -> defaults.conf
+# ---------------------------------------------------------------------------
+export DEFAULT_SSH_KEY="ssh-ed25519 AAAAtest"
+export DEFAULT_PROXY_HTTP="http://proxy.example:8080"
+
+mkdir -p "$OUT_DIR"   # build_assemble_run normally creates this before writing
+
+dfile=$(build_defaults_file "$OUT_DIR")
+assert_contains "build_defaults_file returns a path under OUT_DIR" \
+    "$OUT_DIR/defaults.conf" "$dfile"
+
+build_write_defaults "$dfile"; wst=$?
+assert_return_ok "build_write_defaults returns 0" "$wst"
+assert_contains "defaults file carries the SSH key" \
+    "DEFAULT_SSH_KEY='ssh-ed25519 AAAAtest'" "$(cat "$dfile")"
+assert_contains "defaults file carries the HTTP proxy" \
+    "DEFAULT_PROXY_HTTP='http://proxy.example:8080'" "$(cat "$dfile")"
+
+plan6=$(build_assemble_plan 2>"$tmpdir/plan6.err"); st6=$?
+assert_return_ok "build_assemble_plan with defaults returns 0" "$st6"
+assert_contains "plan passes DEFAULTS_FILE to build-initramfs" \
+    "DEFAULTS_FILE='$OUT_DIR/defaults.conf'" "$plan6"
+
+unset DEFAULT_SSH_KEY DEFAULT_PROXY_HTTP
+dfile2=$(build_defaults_file "$OUT_DIR")
+if [ -z "$dfile2" ]; then
+    pass "build_defaults_file empty when no defaults are set"
+else
+    fail "build_defaults_file empty when no defaults are set" "got [$dfile2]"
+fi
+
 rm -rf "$tmpdir"
 
 # ---------------------------------------------------------------------------
