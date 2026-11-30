@@ -11,6 +11,8 @@
 #   DeploymentConfig        -> <sysroot>/etc/netinstall/config.json
 #   proxy profile           -> <sysroot>/etc/profile.d/99-proxy.sh
 #   firstboot hook          -> <sysroot>/etc/local.d/stage1.start (made executable)
+#   inittab                -> <sysroot>/etc/inittab (plain console; overwrites any
+#                             stage0 autologin inittab leaked via lbu backup)
 #   OpenRC `local` service  -> enabled via a runlevel symlink (no chroot/rc-update)
 #
 # Pure testable core: stage1_install_plan <sysroot> [config] emits the exact
@@ -54,6 +56,7 @@ stage1_install_plan() {
     [ -r "$_config" ] || { printf '%s\n' "stage1-install: missing config: $_config" >&2; return 1; }
     [ -r "$STAGE1_INSTALL_ROOT/stage1/etc/profile.d/99-proxy.sh" ] || { printf '%s\n' "stage1-install: missing proxy profile: $STAGE1_INSTALL_ROOT/stage1/etc/profile.d/99-proxy.sh" >&2; return 1; }
     [ -r "$STAGE1_INSTALL_ROOT/stage1/etc/local.d/stage1.start" ] || { printf '%s\n' "stage1-install: missing firstboot: $STAGE1_INSTALL_ROOT/stage1/etc/local.d/stage1.start" >&2; return 1; }
+    [ -r "$STAGE1_INSTALL_ROOT/stage1/etc/inittab" ] || { printf '%s\n' "stage1-install: missing inittab: $STAGE1_INSTALL_ROOT/stage1/etc/inittab" >&2; return 1; }
     [ -r "$STAGE1_INSTALL_PROXY_LIB" ] || { printf '%s\n' "stage1-install: missing proxy helper: $STAGE1_INSTALL_PROXY_LIB" >&2; return 1; }
     [ -r "$STAGE1_INSTALL_OS_CATALOG" ] || { printf '%s\n' "stage1-install: missing os catalog: $STAGE1_INSTALL_OS_CATALOG" >&2; return 1; }
 
@@ -73,6 +76,7 @@ cp $STAGE1_INSTALL_ROOT/stage1/etc/profile.d/99-proxy.sh $_sysroot/etc/profile.d
 cp $STAGE1_INSTALL_ROOT/stage1/etc/local.d/stage1.start $_sysroot/etc/local.d/stage1.start
 chmod +x $_sysroot/etc/local.d/stage1.start
 rm -f $_sysroot/etc/local.d/stage0.start
+cp $STAGE1_INSTALL_ROOT/stage1/etc/inittab $_sysroot/etc/inittab
 ln -sf /etc/init.d/local $_sysroot/etc/runlevels/default/local
 EOF
 }
@@ -89,7 +93,60 @@ stage1_install_run() {
         printf '%s\n' "$_plan"
         return 0
     fi
-    printf '%s\n' "$_plan" | sh -e
+    printf '%s\n' "$_plan" | sh -e || return $?
+    stage1_install_ssh "$_sysroot" "$_config"
+}
+
+# stage1_install_json_str <file> <key>
+# Print the first JSON string value for <key> (single-line JSON as written by
+# the menu), with the menu's \\ and \" escapes reversed.
+stage1_install_json_str() {
+    sed -n "s/.*\"$2\":[[:space:]]*\"\(\([^\"\\\\]\|\\\\.\)*\)\".*/\1/p" "$1" \
+        | head -n 1 | sed -e 's/\\"/"/g' -e 's/\\\\/\\/g'
+}
+
+# stage1_install_ssh <sysroot> <config>
+# Make stage1 reachable over SSH for debugging, independent of whether the
+# firstboot install works:
+#   - dropbear installed (apk --root, if setup-disk did not carry it over) and
+#     enabled in the default runlevel; it generates its host keys on first start;
+#   - networking enabled with DHCP on eth0 (the stage0 boot interface) unless
+#     the sysroot already has /etc/network/interfaces;
+#   - the config's sshKey -> /root/.ssh/authorized_keys, and its password (if
+#     any) -> root's password.
+# Best effort: a failure here is reported but never fails the stage1 install.
+stage1_install_ssh() {
+    _sr=$1; _cfg=$2
+
+    if [ ! -x "$_sr/usr/sbin/dropbear" ]; then
+        apk --root "$_sr" --no-cache add dropbear >/dev/null 2>&1 \
+            || echo "stage1-install: could not install dropbear into $_sr" >&2
+    fi
+    mkdir -p "$_sr/etc/runlevels/default" "$_sr/etc/runlevels/boot"
+    [ -e "$_sr/etc/init.d/dropbear" ] \
+        && ln -sf /etc/init.d/dropbear "$_sr/etc/runlevels/default/dropbear"
+
+    if [ ! -s "$_sr/etc/network/interfaces" ]; then
+        mkdir -p "$_sr/etc/network"
+        printf 'auto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet dhcp\n' \
+            > "$_sr/etc/network/interfaces"
+    fi
+    [ -e "$_sr/etc/init.d/networking" ] \
+        && ln -sf /etc/init.d/networking "$_sr/etc/runlevels/boot/networking"
+
+    _key=$(stage1_install_json_str "$_cfg" sshKey)
+    if [ -n "$_key" ]; then
+        mkdir -p "$_sr/root/.ssh"
+        chmod 700 "$_sr/root/.ssh"
+        printf '%s\n' "$_key" > "$_sr/root/.ssh/authorized_keys"
+        chmod 600 "$_sr/root/.ssh/authorized_keys"
+    fi
+    _pw=$(stage1_install_json_str "$_cfg" password)
+    if [ -n "$_pw" ]; then
+        printf 'root:%s\n' "$_pw" | chroot "$_sr" chpasswd >/dev/null 2>&1 \
+            || echo "stage1-install: could not set the root password" >&2
+    fi
+    return 0
 }
 
 # Run only when executed as the `stage1-install` command (not when sourced by a

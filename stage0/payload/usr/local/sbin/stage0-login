@@ -1,0 +1,35 @@
+#!/bin/sh
+# stage0-login — getty login replacement (invoked via `getty -n -l`).
+#
+# getty has already opened the tty, set the line discipline, and exported TERM
+# (linux for tty1, vt100 for the serial console). This script finishes terminal
+# setup — a non-zero window size so dialog paints immediately — and execs the
+# installer menu directly, with no username/password prompt. Runs as root
+# (getty runs as root), which the menu requires.
+#
+# Guard: this file can leak into an installed stage1 system via setup-disk's lbu
+# backup (which copies /etc). stage0-main exists only in stage0, so fall back to
+# a normal login when it is absent rather than error out (getty respawns a
+# login program that exits, so a clean fallback avoids a tight respawn loop).
+
+if [ ! -x /usr/local/sbin/stage0-main ]; then
+    exec /bin/login
+fi
+
+export TERM=${TERM:-linux}
+
+_tty=$(tty 2>/dev/null)
+_tty=${_tty#/dev/}
+[ -n "$_tty" ] || _tty=tty1
+
+# Ask the terminal for its real size (a 0x0 window — seen on VGA consoles under
+# noVNC — makes dialog draw an empty box that only paints after the first
+# keypress). Fall back to 80x24 when the terminal reports none.
+_rsz=$(timeout 5 resize < "/dev/$_tty" 2> "/dev/$_tty" 2>/dev/null)
+eval "$_rsz" 2>/dev/null || true
+case "$COLUMNS" in ''|0|*[!0-9]*) COLUMNS=80 ;; esac
+case "$LINES"   in ''|0|*[!0-9]*) LINES=24  ;; esac
+export COLUMNS LINES
+stty rows "$LINES" cols "$COLUMNS" < "/dev/$_tty" 2>/dev/null || true
+
+exec /usr/local/sbin/stage0-main

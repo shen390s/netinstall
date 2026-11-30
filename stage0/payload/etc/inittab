@@ -1,0 +1,23 @@
+# /etc/inittab — stage0 override: autologin the console into the installer.
+#
+# Same three OpenRC levels as the Alpine default (sysinit -> boot -> default),
+# but the getty consoles are replaced. Instead of a root login prompt, each
+# getty runs `-n -l /usr/local/sbin/stage0-login`:
+#   -n   skip the username prompt
+#   -l   exec stage0-login instead of /bin/login (which execs the menu)
+# so the console lands directly in the installer menu with no login.
+
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+
+# VGA console (always present).
+tty1::respawn:/sbin/getty -n -l /usr/local/sbin/stage0-login 38400 tty1 linux
+
+# Serial console (kernel console runs at 115200n8 per the boot cmdline).
+ttyS0::respawn:/sbin/getty -L -n -l /usr/local/sbin/stage0-login 115200 ttyS0 vt100
+
+# Three-finger salute and shutdown.
+::ctrlaltdel:/sbin/reboot
+
+::shutdown:/sbin/openrc shutdown

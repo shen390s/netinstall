@@ -98,6 +98,16 @@ emit() {
         "${20}"
 }
 
+# The menu sources /etc/netinstall/defaults.conf for build-time pre-fills. Every
+# DEFAULT_* the menu reads must be defined there (build.sh generates the same
+# set when a build.conf is present), so assert the baked file is complete.
+_baked_defaults=$(cat "$NETINSTALL_DIR/defaults.conf")
+for _var in DEFAULT_SSH_KEY DEFAULT_USERNAME DEFAULT_PASSWORD DEFAULT_SSH_PORT \
+            DEFAULT_NETWORK_MODE DEFAULT_NETWORK_IPV4 DEFAULT_NETWORK_GATEWAY DEFAULT_NETWORK_DNS \
+            DEFAULT_PROXY_HTTP DEFAULT_PROXY_HTTPS DEFAULT_PROXY_ALL DEFAULT_PROXY_NO DEFAULT_PROXY_GITHUB; do
+    assert_contains "baked defaults.conf defines $_var" "$_var=" "$_baked_defaults"
+done
+
 tmpout=$(mktemp) || exit 1
 trap 'rm -f "$tmpout"' EXIT HUP INT TERM
 
@@ -106,7 +116,7 @@ trap 'rm -f "$tmpout"' EXIT HUP INT TERM
 # ---------------------------------------------------------------------------
 MENU_WIPE_GUARD=
 emit linux debian 12 "" "" "" \
-    ops changeme "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" 22 \
+    ops "" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" 22 \
     static 192.168.1.100/24 192.168.1.1 1.1.1.1 \
     http://proxy.example:8080 http://proxy.example:8080 http://proxy.example:8080 "localhost,127.0.0.1" https://ghproxy.example.com \
     yes >"$tmpout" 2>/dev/null
@@ -139,6 +149,18 @@ assert_contains "proxy githubProxy" "\"githubProxy\":\"https://ghproxy.example.c
 assert_contains "credentials username" "\"username\":\"ops\"" "$OUT"
 assert_contains "credentials sshKey" "\"sshKey\":\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample\"" "$OUT"
 assert_contains "credentials sshPort integer" "\"sshPort\":22" "$OUT"
+
+# ---------------------------------------------------------------------------
+# Password + ssh key together are rejected (reinstall.sh accepts only one).
+# ---------------------------------------------------------------------------
+OUT=$(emit linux debian 12 "" "" "" \
+    ops changeme "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" 22 \
+    dhcp "" "" "" \
+    "" "" "" "" "" \
+    yes 2>/dev/null)
+RC=$?
+assert_return_fail "password + ssh key rejected" "$RC"
+assert_eq "password + ssh key emits no config" "" "$OUT"
 
 # ---------------------------------------------------------------------------
 # (6) dhcp config round-trips (and omits static-only fields).

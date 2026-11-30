@@ -55,6 +55,7 @@ e2e_extract_initramfs "$INITRD" "$ROOTFS" || { e2e_fail "initramfs extract faile
 
 for p in \
     usr/local/sbin/stage0-main \
+    usr/local/sbin/stage0-login \
     usr/local/sbin/menu \
     usr/local/sbin/disk-prep \
     usr/local/sbin/stage1-install \
@@ -65,19 +66,23 @@ for p in \
     usr/local/sbin/lib/proxy.sh \
     etc/netinstall/config.schema.json \
     etc/netinstall/os-catalog.json \
+    etc/inittab \
     reinstall/reinstall.sh \
     reinstall/trans.sh \
     reinstall/initrd-network.sh \
     reinstall/patches/proxy-env.patch \
     stage1/etc/profile.d/99-proxy.sh \
     stage1/etc/local.d/stage1.start \
-    etc/local.d/stage0.start; do
+    stage1/etc/inittab; do
     e2e_assert_present "initramfs payload: $p" "$ROOTFS/$p"
 done
 
-# The local.d hook must exec the orchestrator (the boot -> menu handoff).
-HOOK=$(cat "$ROOTFS/etc/local.d/stage0.start" 2>/dev/null)
-e2e_assert_contains "stage0 boot hook execs the orchestrator" "stage0-main" "$HOOK"
+# The login replacement must exec the orchestrator, and the inittab override
+# must autologin the console into it (the boot -> menu handoff).
+LOGIN=$(cat "$ROOTFS/usr/local/sbin/stage0-login" 2>/dev/null)
+e2e_assert_contains "stage0 login replacement execs the orchestrator" "stage0-main" "$LOGIN"
+INITTAB=$(cat "$ROOTFS/etc/inittab" 2>/dev/null)
+e2e_assert_contains "stage0 inittab autologins tty1" "tty1::respawn:/sbin/getty -n -l /usr/local/sbin/stage0-login" "$INITTAB"
 
 # --- (1) boot the real kernel + initramfs to userspace init ----------------
 LOG="$TMPDIR/boot.log"

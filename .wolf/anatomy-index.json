@@ -1,23 +1,32 @@
 {
   "version": 1,
   "meta": {
-    "lastScanned": "2026-11-25T09:10:15.684Z",
-    "fileCount": 22,
+    "lastScanned": "2026-11-29T03:28:08.645Z",
+    "fileCount": 90,
     "hits": 0,
     "misses": 0,
-    "renderedHash": "ba7e34b7a0503e9fb83b6ac9a1cdaf940283478162c29d65872945b54b78c182",
-    "storeUpdatedAt": "2026-11-25T09:10:15.684Z",
-    "rootHash": "a98e0da839ca33e3"
+    "renderedHash": "720336d99d0b2034e25e7eed565676e6f1be2fcae61642bcd509da9d5add0e66",
+    "storeUpdatedAt": "2026-11-29T03:28:08.651Z",
+    "rootHash": "1be71e891a33bd3d"
   },
   "files": {
+    ".github/workflows/ci.yml": {
+      "description": "CI: CI",
+      "tokens": 130,
+      "hash": "c3f8092cbf5b28cc",
+      "size": 452,
+      "mtimeMs": 1795773040437.4705,
+      "updatedAt": "2026-11-28T07:44:02.090Z",
+      "source": "scan"
+    },
     ".gitignore": {
       "description": "Git ignore rules",
-      "tokens": 1,
-      "hash": "4600d1eadad61579",
-      "size": 3,
-      "mtimeMs": 1795592319867.868,
-      "updatedAt": "2026-11-25T09:10:15.676Z",
-      "source": "scan"
+      "tokens": 11,
+      "hash": "e850848226efa39e",
+      "size": 39,
+      "mtimeMs": 1795865730633.586,
+      "updatedAt": "2026-11-28T11:35:30.675Z",
+      "source": "hook"
     },
     ".kiro/settings/templates/specs/design.md": {
       "description": "Design Document Template",
@@ -25,7 +34,7 @@
       "hash": "8dcaf9ce659b862a",
       "size": 13307,
       "mtimeMs": 1795593526081.5757,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.090Z",
       "source": "scan"
     },
     ".kiro/settings/templates/specs/init.json": {
@@ -34,7 +43,7 @@
       "hash": "dfc07543fb08e2f4",
       "size": 437,
       "mtimeMs": 1795593526082.2986,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/specs/requirements-init.md": {
@@ -43,7 +52,7 @@
       "hash": "ad3f8051e45003cc",
       "size": 159,
       "mtimeMs": 1795593526082.5332,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/specs/requirements.md": {
@@ -52,7 +61,7 @@
       "hash": "876aed0185db39e9",
       "size": 1297,
       "mtimeMs": 1795593526082.862,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/specs/research.md": {
@@ -61,7 +70,7 @@
       "hash": "a77becba2f120a2d",
       "size": 2355,
       "mtimeMs": 1795593526083.1265,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/specs/tasks.md": {
@@ -70,7 +79,7 @@
       "hash": "18dbd31931ef1c32",
       "size": 1291,
       "mtimeMs": 1795593526083.3645,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering/product.md": {
@@ -79,7 +88,7 @@
       "hash": "f233ba3cebcaa4e8",
       "size": 355,
       "mtimeMs": 1795593526084.8953,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering/structure.md": {
@@ -88,7 +97,7 @@
       "hash": "2d4ea086e3619750",
       "size": 871,
       "mtimeMs": 1795593526085.3416,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering/tech.md": {
@@ -97,7 +106,7 @@
       "hash": "ab20caddc4a2361e",
       "size": 792,
       "mtimeMs": 1795593526085.5696,
-      "updatedAt": "2026-11-25T09:10:15.677Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/api-standards.md": {
@@ -106,7 +115,7 @@
       "hash": "c091a4579807ffcf",
       "size": 1662,
       "mtimeMs": 1795593526083.3645,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.091Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/authentication.md": {
@@ -115,7 +124,7 @@
       "hash": "061aa606b4bd2ed0",
       "size": 2089,
       "mtimeMs": 1795593526083.8303,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/database.md": {
@@ -124,7 +133,7 @@
       "hash": "b93f66bbed730c78",
       "size": 1507,
       "mtimeMs": 1795593526084.04,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/deployment.md": {
@@ -133,7 +142,7 @@
       "hash": "462a787ccc6ac63c",
       "size": 1782,
       "mtimeMs": 1795593526084.2603,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/error-handling.md": {
@@ -142,7 +151,7 @@
       "hash": "1a58856c020fd3cb",
       "size": 2205,
       "mtimeMs": 1795593526084.475,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/security.md": {
@@ -151,7 +160,7 @@
       "hash": "a00847516d574e6e",
       "size": 2092,
       "mtimeMs": 1795593526084.6853,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/settings/templates/steering-custom/testing.md": {
@@ -160,17 +169,17 @@
       "hash": "e5679d6769bddd19",
       "size": 1297,
       "mtimeMs": 1795593526084.8953,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/specs/stage0-netboot-image/design.md": {
       "description": "Design Document — stage0-netboot-image",
-      "tokens": 5926,
-      "hash": "28db396952c1a05b",
-      "size": 24120,
-      "mtimeMs": 1795597769601.548,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
-      "source": "scan"
+      "tokens": 6001,
+      "hash": "52533d8c4d8c5572",
+      "size": 24426,
+      "mtimeMs": 1795855620651.8818,
+      "updatedAt": "2026-11-28T08:47:00.696Z",
+      "source": "hook"
     },
     ".kiro/specs/stage0-netboot-image/requirements.md": {
       "description": "Requirements Document",
@@ -178,7 +187,7 @@
       "hash": "8b14e1d7cee0a7ff",
       "size": 8334,
       "mtimeMs": 1795595039967.8545,
-      "updatedAt": "2026-11-25T09:10:15.678Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/specs/stage0-netboot-image/research.md": {
@@ -187,26 +196,766 @@
       "hash": "17bd8de4037cfbed",
       "size": 11634,
       "mtimeMs": 1795596893347.681,
-      "updatedAt": "2026-11-25T09:10:15.679Z",
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
     },
     ".kiro/specs/stage0-netboot-image/spec.json": {
       "description": "",
-      "tokens": 130,
-      "hash": "d40ea01491fa54cc",
-      "size": 455,
-      "mtimeMs": 1795597814618.0344,
-      "updatedAt": "2026-11-25T09:10:15.679Z",
+      "tokens": 129,
+      "hash": "d42571983ab5db23",
+      "size": 451,
+      "mtimeMs": 1795599641481.8284,
+      "updatedAt": "2026-11-28T07:44:02.092Z",
       "source": "scan"
+    },
+    ".kiro/specs/stage0-netboot-image/tasks.md": {
+      "description": "Implementation Plan",
+      "tokens": 2102,
+      "hash": "1a71c92fe6daab7f",
+      "size": 8424,
+      "mtimeMs": 1795632467613.4973,
+      "updatedAt": "2026-11-28T07:44:02.092Z",
+      "source": "scan"
+    },
+    "boot/dnsmasq.conf": {
+      "description": "stage0 netboot — dnsmasq DHCP + TFTP configuration (task 3.4, stage0-netboot-image).",
+      "tokens": 759,
+      "hash": "c77d4ab6f5699319",
+      "size": 2849,
+      "mtimeMs": 1795626355653.7559,
+      "updatedAt": "2026-11-28T07:44:02.092Z",
+      "source": "scan"
+    },
+    "boot/grub.cfg": {
+      "description": "stage0 ISO/USB boot menu — GRUB configuration (task 3.4, stage0-netboot-image).",
+      "tokens": 378,
+      "hash": "90532dcd4b40de75",
+      "size": 1418,
+      "mtimeMs": 1795855498941.8965,
+      "updatedAt": "2026-11-28T08:44:58.987Z",
+      "source": "hook"
+    },
+    "boot/menu.ipxe": {
+      "description": "stage0 netboot menu — iPXE script (task 3.4, stage0-netboot-image).",
+      "tokens": 358,
+      "hash": "e64433e1f87f413c",
+      "size": 1343,
+      "mtimeMs": 1795855499083.9011,
+      "updatedAt": "2026-11-28T08:44:59.127Z",
+      "source": "hook"
+    },
+    "build.conf.example": {
+      "description": "Build settings for stage0-netboot-image.",
+      "tokens": 452,
+      "hash": "c363804df04bee80",
+      "size": 1697,
+      "mtimeMs": 1795854228218.9495,
+      "updatedAt": "2026-11-28T08:23:48.269Z",
+      "source": "hook"
     },
     "CLAUDE.md": {
       "description": "OpenWolf",
-      "tokens": 1278,
-      "hash": "8bced7f8c4afc8a1",
-      "size": 5128,
-      "mtimeMs": 1795593746218.8525,
-      "updatedAt": "2026-11-25T09:10:15.679Z",
+      "tokens": 1287,
+      "hash": "576b7023697ad60f",
+      "size": 5164,
+      "mtimeMs": 1795599794822.486,
+      "updatedAt": "2026-11-28T07:44:02.093Z",
       "source": "scan"
+    },
+    "docs/user-guide.md": {
+      "description": "netinstall — User Guide",
+      "tokens": 2816,
+      "hash": "f405094ac19e0cda",
+      "size": 11301,
+      "mtimeMs": 1795878422369.5994,
+      "updatedAt": "2026-11-28T15:07:02.419Z",
+      "source": "hook"
+    },
+    "README.md": {
+      "description": "Project documentation",
+      "tokens": 937,
+      "hash": "c583091ef98ae1f6",
+      "size": 3763,
+      "mtimeMs": 1795632453389.989,
+      "updatedAt": "2026-11-28T07:44:02.093Z",
+      "source": "scan"
+    },
+    "reinstall/initrd-network.sh": {
+      "description": "shellcheck shell=dash",
+      "tokens": 5665,
+      "hash": "f55fd4fb35acec6f",
+      "size": 22474,
+      "mtimeMs": 1795603638662.417,
+      "updatedAt": "2026-11-28T07:44:02.093Z",
+      "source": "scan"
+    },
+    "reinstall/patches/proxy-env.patch": {
+      "description": "- a/reinstall/reinstall.sh\t2026-11-25 20:12:17.132295447 +0800",
+      "tokens": 126,
+      "hash": "e4596eba1764f780",
+      "size": 472,
+      "mtimeMs": 1795608737146.0078,
+      "updatedAt": "2026-11-28T07:44:02.093Z",
+      "source": "scan"
+    },
+    "reinstall/reinstall.sh": {
+      "description": "shellcheck shell=bash",
+      "tokens": 55173,
+      "hash": "9c3b3af614456472",
+      "size": 208529,
+      "mtimeMs": 1795603629339.5784,
+      "updatedAt": "2026-11-28T07:44:02.094Z",
+      "source": "scan"
+    },
+    "reinstall/SHA256SUMS": {
+      "description": "",
+      "tokens": 64,
+      "hash": "b323e4db4f46efa6",
+      "size": 238,
+      "mtimeMs": 1795603648246.7358,
+      "updatedAt": "2026-11-28T07:44:02.094Z",
+      "source": "scan"
+    },
+    "reinstall/trans.sh": {
+      "description": "shellcheck shell=dash",
+      "tokens": 82285,
+      "hash": "7bc4a823fd95ecf2",
+      "size": 315670,
+      "mtimeMs": 1795603634114.6167,
+      "updatedAt": "2026-11-28T07:44:02.095Z",
+      "source": "scan"
+    },
+    "reinstall/verify.sh": {
+      "description": "Verify the pinned reinstall bundle (task 1.2).",
+      "tokens": 613,
+      "hash": "d4c414858b507877",
+      "size": 2145,
+      "mtimeMs": 1795603603040.2317,
+      "updatedAt": "2026-11-28T07:44:02.095Z",
+      "source": "scan"
+    },
+    "reinstall/VERSION": {
+      "description": "",
+      "tokens": 11,
+      "hash": "84f11d588b1f08fa",
+      "size": 41,
+      "mtimeMs": 1795603648244.2004,
+      "updatedAt": "2026-11-28T07:44:02.095Z",
+      "source": "scan"
+    },
+    "stage0/build-initramfs.sh": {
+      "description": "build-initramfs — build the stage0 initramfs from the mkinitfs feature",
+      "tokens": 1940,
+      "hash": "2cde1d56d301b0f4",
+      "size": 7283,
+      "mtimeMs": 1795864254142.8884,
+      "updatedAt": "2026-11-28T11:10:54.189Z",
+      "source": "hook"
+    },
+    "stage0/features.d/stage0.files": {
+      "description": "stage0.files — mkinitfs feature: bake the stage0 apkovl into the initramfs",
+      "tokens": 215,
+      "hash": "682654b1d0f652b4",
+      "size": 808,
+      "mtimeMs": 1795667850223.853,
+      "updatedAt": "2026-11-28T07:44:02.096Z",
+      "source": "scan"
+    },
+    "stage0/features.d/stage0.modules": {
+      "description": "Kernel modules for the stage0 runtime (mkinitfs feature <name>.modules).",
+      "tokens": 93,
+      "hash": "d6a8e19de991995d",
+      "size": 352,
+      "mtimeMs": 1795666932249.5684,
+      "updatedAt": "2026-11-28T07:44:02.096Z",
+      "source": "scan"
+    },
+    "stage0/payload/etc/local.d/stage0.start": {
+      "description": "stage0 boot hook (OpenRC local.d): take over the console and launch the",
+      "tokens": 675,
+      "hash": "c0536d444e37cf6e",
+      "size": 2528,
+      "mtimeMs": 1795753200670.9133,
+      "updatedAt": "2026-11-28T07:44:02.096Z",
+      "source": "scan"
+    },
+    "stage0/payload/etc/netinstall/config.schema.json": {
+      "description": "",
+      "tokens": 1300,
+      "hash": "9ea25a56fe92e84b",
+      "size": 4549,
+      "mtimeMs": 1795691297149.518,
+      "updatedAt": "2026-11-28T07:44:02.096Z",
+      "source": "scan"
+    },
+    "stage0/payload/etc/netinstall/defaults.conf": {
+      "description": "Build-time defaults for the stage0 menu. build.sh can override these by",
+      "tokens": 135,
+      "hash": "c392665b1e007a83",
+      "size": 504,
+      "mtimeMs": 1795854228091.9404,
+      "updatedAt": "2026-11-28T08:23:48.140Z",
+      "source": "hook"
+    },
+    "stage0/payload/etc/netinstall/os-catalog.json": {
+      "description": "",
+      "tokens": 1543,
+      "hash": "d32a063e67b17720",
+      "size": 5399,
+      "mtimeMs": 1795772902701.452,
+      "updatedAt": "2026-11-28T07:44:02.096Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/disk-prep": {
+      "description": "disk-prep — Disk Provisioner (stage0-netboot-image, task 2.3)",
+      "tokens": 2007,
+      "hash": "a5162698d3cf7d16",
+      "size": 7535,
+      "mtimeMs": 1795878404645.0427,
+      "updatedAt": "2026-11-28T15:06:44.693Z",
+      "source": "hook"
+    },
+    "stage0/payload/usr/local/sbin/lib/disk.sh": {
+      "description": "disk.sh — disk enumeration, identity, and stable-id helpers (stage0-netboot-image).",
+      "tokens": 1435,
+      "hash": "a02c43cdaa4260b3",
+      "size": 5024,
+      "mtimeMs": 1795694172522.4788,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/lib/net.sh": {
+      "description": "net.sh — network bring-up helpers (stage0-netboot-image).",
+      "tokens": 587,
+      "hash": "8c7ce66af43a4010",
+      "size": 2056,
+      "mtimeMs": 1795606355950.1924,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/lib/proxy.sh": {
+      "description": "proxy.sh — proxy environment construction helpers (stage0-netboot-image).",
+      "tokens": 1049,
+      "hash": "58e69e772f8544ef",
+      "size": 3676,
+      "mtimeMs": 1795611245064.2622,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/menu": {
+      "description": "menu — Configuration Menu (stage0-netboot-image, task 2.1)",
+      "tokens": 5623,
+      "hash": "270d749859f73c7c",
+      "size": 21110,
+      "mtimeMs": 1795922888455.8303,
+      "updatedAt": "2026-11-29T03:28:08.498Z",
+      "source": "hook"
+    },
+    "stage0/payload/usr/local/sbin/reinstall-adapter": {
+      "description": "reinstall-adapter — DeploymentConfig → reinstall.sh argv + proxy env (task 2.2)",
+      "tokens": 1929,
+      "hash": "5ab8344f39ce7aef",
+      "size": 7238,
+      "mtimeMs": 1795608869744.0112,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/rescue": {
+      "description": "rescue — Rescue & Observability (stage0-netboot-image, task 2.5)",
+      "tokens": 1906,
+      "hash": "77aabe3aaac9d3a7",
+      "size": 7153,
+      "mtimeMs": 1795612327109.4587,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/stage0-main": {
+      "description": "stage0-main — Stage0 Orchestrator (stage0-netboot-image, task 3.2)",
+      "tokens": 2198,
+      "hash": "5c6d364df3a93387",
+      "size": 8252,
+      "mtimeMs": 1795749129399.2632,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage0/payload/usr/local/sbin/stage1-install": {
+      "description": "stage1-install — Stage1 Installer (stage0-netboot-image, task 3.1)",
+      "tokens": 1744,
+      "hash": "04b16be4c73616e2",
+      "size": 6539,
+      "mtimeMs": 1795864269872.5308,
+      "updatedAt": "2026-11-28T11:11:09.918Z",
+      "source": "hook"
+    },
+    "stage1/etc/local.d/stage1.start": {
+      "description": "stage1.start — Stage1 Firstboot (stage0-netboot-image, task 2.6)",
+      "tokens": 1553,
+      "hash": "f8d0b37a54e1655f",
+      "size": 5826,
+      "mtimeMs": 1795772920651.9724,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "stage1/etc/profile.d/99-proxy.sh": {
+      "description": "99-proxy.sh — stage1 proxy environment profile (stage0-netboot-image, task 2.4).",
+      "tokens": 673,
+      "hash": "d6d1d1c4527fb7a2",
+      "size": 2357,
+      "mtimeMs": 1795611254576.592,
+      "updatedAt": "2026-11-28T07:44:02.097Z",
+      "source": "scan"
+    },
+    "tests/e2e/lib.sh": {
+      "description": "tests/e2e/lib.sh — shared helpers for the stage0-netboot-image E2E tests",
+      "tokens": 2154,
+      "hash": "2eacd6b6bd740497",
+      "size": 7546,
+      "mtimeMs": 1795662592666.6018,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/run-e2e.sh": {
+      "description": "End-to-end test runner for stage0-netboot-image (task 4.3).",
+      "tokens": 1394,
+      "hash": "12fd3bc267829c54",
+      "size": 4884,
+      "mtimeMs": 1795631267036.2742,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/run-in-container.sh": {
+      "description": "Wrapper: run the end-to-end suite inside the privileged build container.",
+      "tokens": 387,
+      "hash": "1a7fd787b7618b19",
+      "size": 1352,
+      "mtimeMs": 1795631420402.8628,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/test-chain.sh": {
+      "description": "E2E: menu -> disk-prep -> stage1 -> firstboot chain (stage0-netboot-image,",
+      "tokens": 1193,
+      "hash": "2d456d04672d8932",
+      "size": 4178,
+      "mtimeMs": 1795631365041.8496,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/test-iso-uefi.sh": {
+      "description": "E2E: ISO boot under UEFI (stage0-netboot-image, task 4.3 — requirement 1.3).",
+      "tokens": 1012,
+      "hash": "ac525f69a17e4278",
+      "size": 3546,
+      "mtimeMs": 1795631338436.8806,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/test-netboot.sh": {
+      "description": "E2E: netboot boot (stage0-netboot-image, task 4.3 — requirement 1.2).",
+      "tokens": 1205,
+      "hash": "d389555076be94d0",
+      "size": 4520,
+      "mtimeMs": 1795864331547.024,
+      "updatedAt": "2026-11-28T11:12:11.596Z",
+      "source": "hook"
+    },
+    "tests/e2e/test-proxy.sh": {
+      "description": "E2E: proxy traversal (stage0-netboot-image, task 4.3 — requirements 8.2, 8.3).",
+      "tokens": 1901,
+      "hash": "de59e63fe748364e",
+      "size": 6656,
+      "mtimeMs": 1795662611525.2568,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/test-runner.sh": {
+      "description": "E2E tests for the end-to-end test runner itself (task 4.3 —",
+      "tokens": 1339,
+      "hash": "c84acaa04a0f619c",
+      "size": 4688,
+      "mtimeMs": 1795631249392.629,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/e2e/test-unsupported-os.sh": {
+      "description": "E2E: unsupported OS rejection (stage0-netboot-image, task 4.3 — req 4.3).",
+      "tokens": 1323,
+      "hash": "9a251720903af702",
+      "size": 4634,
+      "mtimeMs": 1795662611349.2415,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/integration/run-in-container.sh": {
+      "description": "Wrapper: run the integration suite inside the privileged build container.",
+      "tokens": 394,
+      "hash": "7907e7dca48e99bc",
+      "size": 1379,
+      "mtimeMs": 1795629253192.6025,
+      "updatedAt": "2026-11-28T07:44:02.098Z",
+      "source": "scan"
+    },
+    "tests/integration/run-integration.sh": {
+      "description": "Integration test runner for stage0-netboot-image (task 4.2).",
+      "tokens": 1047,
+      "hash": "c87b64c60e9e95c1",
+      "size": 3667,
+      "mtimeMs": 1795629128719.2024,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/integration/test-diskinstall.sh": {
+      "description": "Integration test: disk-prep setup-disk command (task 4.2 — stage0-netboot-image).",
+      "tokens": 1357,
+      "hash": "0ec5440e6e4f8f7b",
+      "size": 4755,
+      "mtimeMs": 1795629865618.204,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/integration/test-isolayout.sh": {
+      "description": "Integration test: ISO file layout (stage0-netboot-image, follow-up fix).",
+      "tokens": 919,
+      "hash": "9cc135b561d69f77",
+      "size": 3215,
+      "mtimeMs": 1795665696095.8206,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/integration/test-proxypatch.sh": {
+      "description": "Integration test: proxy patch application (task 4.2 — stage0-netboot-image).",
+      "tokens": 1054,
+      "hash": "5bb46056a7ebffa9",
+      "size": 3695,
+      "mtimeMs": 1795629334626.4788,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/integration/test-runner.sh": {
+      "description": "Integration tests for the integration-test runner itself (task 4.2 —",
+      "tokens": 1353,
+      "hash": "02a7783375c3ded2",
+      "size": 4738,
+      "mtimeMs": 1795629111762.6028,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/integration/test-stage1inject.sh": {
+      "description": "Integration test: stage1 artifact injection (task 4.2 — stage0-netboot-image).",
+      "tokens": 1874,
+      "hash": "0094824d20398336",
+      "size": 6558,
+      "mtimeMs": 1795629226590.6626,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/run-unit.sh": {
+      "description": "Unit test runner for stage0-netboot-image (task 4.1).",
+      "tokens": 749,
+      "hash": "531e264a9fbd0ace",
+      "size": 2620,
+      "mtimeMs": 1795628525954.7854,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/unit/test-adapter.sh": {
+      "description": "Unit tests for the Reinstall Adapter (task 2.2 — stage0-netboot-image).",
+      "tokens": 2820,
+      "hash": "5194a8bcf9dfaf69",
+      "size": 9870,
+      "mtimeMs": 1795608869878.0164,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan"
+    },
+    "tests/unit/test-bootcfg.sh": {
+      "description": "Unit tests for the boot configurations (task 3.4 — stage0-netboot-image).",
+      "tokens": 1619,
+      "hash": "75877b4d7531d5e3",
+      "size": 6078,
+      "mtimeMs": 1795855536734.1335,
+      "updatedAt": "2026-11-28T08:45:36.777Z",
+      "source": "hook"
+    },
+    "tests/unit/test-buildassembly.sh": {
+      "description": "Unit tests for the build assembly (task 3.5 — stage0-netboot-image).",
+      "tokens": 2867,
+      "hash": "c25ec802f073d43b",
+      "size": 10753,
+      "mtimeMs": 1795854238518.6624,
+      "updatedAt": "2026-11-28T08:23:58.562Z",
+      "source": "hook"
+    },
+    "tests/unit/test-config.py": {
+      "description": "Self-contained validation for the DeploymentConfig schema and the OS catalog.",
+      "tokens": 4382,
+      "hash": "77d5b902e2e28737",
+      "size": 15337,
+      "mtimeMs": 1795773008051.521,
+      "updatedAt": "2026-11-28T07:44:02.099Z",
+      "source": "scan",
+      "symbols": [
+        {
+          "name": "_type_name",
+          "kind": "fn",
+          "startLine": 36,
+          "endLine": 51,
+          "tokens": 124
+        },
+        {
+          "name": "_type_ok",
+          "kind": "fn",
+          "startLine": 54,
+          "endLine": 71,
+          "tokens": 193
+        },
+        {
+          "name": "validate",
+          "kind": "fn",
+          "startLine": 74,
+          "endLine": 121,
+          "tokens": 526
+        },
+        {
+          "name": "load_json",
+          "kind": "fn",
+          "startLine": 124,
+          "endLine": 126,
+          "tokens": 31
+        },
+        {
+          "name": "_without",
+          "kind": "fn",
+          "startLine": 194,
+          "endLine": 198,
+          "tokens": 40
+        },
+        {
+          "name": "_with_os_category",
+          "kind": "fn",
+          "startLine": 201,
+          "endLine": 204,
+          "tokens": 39
+        },
+        {
+          "name": "check_schema_structure",
+          "kind": "fn",
+          "startLine": 211,
+          "endLine": 234,
+          "tokens": 370
+        },
+        {
+          "name": "check_valid_sample",
+          "kind": "fn",
+          "startLine": 237,
+          "endLine": 239,
+          "tokens": 47
+        },
+        {
+          "name": "check_windows_sample",
+          "kind": "fn",
+          "startLine": 242,
+          "endLine": 245,
+          "tokens": 67
+        },
+        {
+          "name": "check_missing_target_disk_fails",
+          "kind": "fn",
+          "startLine": 248,
+          "endLine": 250,
+          "tokens": 50
+        },
+        {
+          "name": "check_bad_os_category_fails",
+          "kind": "fn",
+          "startLine": 253,
+          "endLine": 255,
+          "tokens": 50
+        },
+        {
+          "name": "check_missing_network_fails",
+          "kind": "fn",
+          "startLine": 258,
+          "endLine": 260,
+          "tokens": 47
+        },
+        {
+          "name": "check_windows_missing_extra_fails",
+          "kind": "fn",
+          "startLine": 263,
+          "endLine": 268,
+          "tokens": 92
+        },
+        {
+          "name": "check_fallback_disk_validates",
+          "kind": "fn",
+          "startLine": 271,
+          "endLine": 276,
+          "tokens": 104
+        },
+        {
+          "name": "check_catalog",
+          "kind": "fn",
+          "startLine": 279,
+          "endLine": 298,
+          "tokens": 251
+        },
+        {
+          "name": "check_catalog_argv_syntax",
+          "kind": "fn",
+          "startLine": 301,
+          "endLine": 319,
+          "tokens": 226
+        },
+        {
+          "name": "parse_reinstall_usage",
+          "kind": "fn",
+          "startLine": 322,
+          "endLine": 355,
+          "tokens": 403
+        },
+        {
+          "name": "check_catalog_matches_reinstall",
+          "kind": "fn",
+          "startLine": 358,
+          "endLine": 372,
+          "tokens": 237
+        },
+        {
+          "name": "main",
+          "kind": "fn",
+          "startLine": 375,
+          "endLine": 412,
+          "tokens": 489
+        }
+      ],
+      "symbolSource": "ts",
+      "skeleton": "def _type_name(value):\ndef _type_ok(value, expected):\ndef validate(instance, schema):\ndef load_json(path):\ndef _without(mapping, *keys):\ndef _with_os_category(category):\ndef check_schema_structure(schema):\ndef check_valid_sample(schema):\ndef check_windows_sample(schema):\ndef check_missing_target_disk_fails(schema):\ndef check_bad_os_category_fails(schema):\ndef check_missing_network_fails(schema):\ndef check_windows_missing_extra_fails(schema):\ndef check_fallback_disk_validates(schema):\ndef check_catalog(catalog):\ndef check_catalog_argv_syntax(catalog):\ndef parse_reinstall_usage(path):\ndef check_catalog_matches_reinstall(catalog, reinstall_path):\ndef main():"
+    },
+    "tests/unit/test-diskprep.sh": {
+      "description": "Unit tests for the Disk Provisioner non-interactive core (task 2.3 —",
+      "tokens": 2154,
+      "hash": "e1126eaf3c3b6b4a",
+      "size": 8079,
+      "mtimeMs": 1795878404795.0476,
+      "updatedAt": "2026-11-28T15:06:44.848Z",
+      "source": "hook"
+    },
+    "tests/unit/test-firstboot.sh": {
+      "description": "Unit tests for the Stage1 Firstboot component (task 2.6 — stage0-netboot-image).",
+      "tokens": 2272,
+      "hash": "ee3dab7fe3a261b5",
+      "size": 7953,
+      "mtimeMs": 1795772971279.446,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-helpers.sh": {
+      "description": "Unit tests for the shared helper libraries (task 1.4 — stage0-netboot-image).",
+      "tokens": 2660,
+      "hash": "c0f6e0b384828f77",
+      "size": 9312,
+      "mtimeMs": 1795694206479.176,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-initramfs.sh": {
+      "description": "Unit tests for the stage0 initramfs feature (task 3.3 — stage0-netboot-image).",
+      "tokens": 2142,
+      "hash": "9d9fa38699f628ab",
+      "size": 8031,
+      "mtimeMs": 1795864308244.0864,
+      "updatedAt": "2026-11-28T11:11:48.290Z",
+      "source": "hook"
+    },
+    "tests/unit/test-menu.sh": {
+      "description": "Unit tests for the Configuration Menu non-interactive core (task 2.1 —",
+      "tokens": 3451,
+      "hash": "61d54cc98f718f61",
+      "size": 12943,
+      "mtimeMs": 1795922888601.8354,
+      "updatedAt": "2026-11-29T03:28:08.645Z",
+      "source": "hook"
+    },
+    "tests/unit/test-proxyprop.sh": {
+      "description": "Unit tests for the Proxy Network Propagator (task 2.4 — stage0-netboot-image).",
+      "tokens": 1842,
+      "hash": "b488c29b2a10d98e",
+      "size": 6452,
+      "mtimeMs": 1795611164557.4797,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-rescue.sh": {
+      "description": "Unit tests for the Rescue & Observability component (task 2.5 —",
+      "tokens": 2413,
+      "hash": "6e560a8f6a555d71",
+      "size": 8445,
+      "mtimeMs": 1795612294000.4167,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-runner.sh": {
+      "description": "Unit tests for the unit-test runner itself (task 4.1 — stage0-netboot-image).",
+      "tokens": 1070,
+      "hash": "c8b4683daa72ed27",
+      "size": 3745,
+      "mtimeMs": 1795628513559.342,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-stage0main.sh": {
+      "description": "Unit tests for the Stage0 Orchestrator (task 3.2 — stage0-netboot-image).",
+      "tokens": 2538,
+      "hash": "f972d42826b0a853",
+      "size": 8886,
+      "mtimeMs": 1795749168154.03,
+      "updatedAt": "2026-11-28T07:44:02.100Z",
+      "source": "scan"
+    },
+    "tests/unit/test-stage1install.sh": {
+      "description": "Unit tests for the Stage1 Installer (task 3.1 — stage0-netboot-image).",
+      "tokens": 3324,
+      "hash": "e4128f827586d75d",
+      "size": 12469,
+      "mtimeMs": 1795864290717.378,
+      "updatedAt": "2026-11-28T11:11:30.758Z",
+      "source": "hook"
+    },
+    "build/build.sh": {
+      "description": "build — assemble the stage0 payload into three bootable forms",
+      "tokens": 2855,
+      "hash": "3189359affa8df89",
+      "size": 10715,
+      "mtimeMs": 1795854205839.2886,
+      "updatedAt": "2026-11-28T08:23:25.883Z",
+      "source": "hook"
+    },
+    "stage0/payload/usr/local/sbin/stage0-login": {
+      "description": "stage0-login — getty login replacement (invoked via `getty -n -l`).",
+      "tokens": 395,
+      "hash": "61c8abebe147e28e",
+      "size": 1489,
+      "mtimeMs": 1795855447933.227,
+      "updatedAt": "2026-11-28T08:44:07.979Z",
+      "source": "hook"
+    },
+    "stage0/payload/etc/inittab": {
+      "description": "/etc/inittab — stage0 override: autologin the console into the installer.",
+      "tokens": 244,
+      "hash": "cbf27efe8da93512",
+      "size": 915,
+      "mtimeMs": 1795855448064.2312,
+      "updatedAt": "2026-11-28T08:44:08.113Z",
+      "source": "hook"
+    },
+    "stage1/etc/inittab": {
+      "description": "/etc/inittab — stage1 minimal system (plain text console, no autologin).",
+      "tokens": 246,
+      "hash": "019d166395552556",
+      "size": 924,
+      "mtimeMs": 1795864249779.71,
+      "updatedAt": "2026-11-28T11:10:49.829Z",
+      "source": "hook"
     }
   },
   "preamble": [

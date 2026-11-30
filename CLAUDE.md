@@ -10,13 +10,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-This repository is currently a stub. As of the last check it contains only:
+`netinstall` is a network-boot OS deployment tool: a menu-driven "stage0" mini-Linux image (bootable via PXE/UEFI netboot, USB, or ISO) that prepares a target disk and hands off to `reinstall` (bin456789/reinstall) to install the final Linux/Windows OS.
 
-- `.gitignore` (ignores `*~` backup files)
+No implementation code exists yet. The feature is fully specified and task-planned under `.kiro/specs/stage0-netboot-image/` (requirements, design, and tasks are approved). Build/lint/test commands will be documented once implementation lands.
 
-There is no source code, `README.md`, build system, linter, or test suite yet, so there are no build/lint/test commands to document. The remote is `git@github.com:shen390s/netinstall.git`, and the project name (`netinstall`) suggests a network-based OS installer, but no implementation exists to confirm that scope.
-
-When the project gains its first language, build tool, or test runner, add the corresponding commands (build, lint, run a single test) and the high-level architecture to this file.
+- Active spec: `.kiro/specs/stage0-netboot-image/` — `requirements.md`, `design.md`, `research.md`, `tasks.md`
+- Next: `/kiro-impl stage0-netboot-image`
 
 
 # Agentic SDLC and Spec-Driven Development

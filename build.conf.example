@@ -4,11 +4,36 @@
 # automatically. Alternatively, set BUILD_CONFIG=/path/to/file to point at a
 # different location.
 #
-# These pre-fill the stage0 menu's SSH-key and proxy prompts. Empty means "no
-# default" (prompt stays empty and the operator fills it in manually).
+# Every variable below pre-fills a stage0 menu prompt. An empty value means "no
+# default": the prompt keeps its built-in default (where one exists) or stays
+# empty for the operator to fill in. Set only the ones you need; delete or leave
+# the rest empty.
+#
+# Values are shell-quoted, so quote anything with spaces/special characters in
+# single quotes (escape an embedded quote as '\'').
+#
+# NOTE: DEFAULT_PASSWORD and DEFAULT_PROXY_* are stored in plaintext inside the
+# built image's /etc/netinstall/defaults.conf. Treat build.conf as a secret.
 
+# --- Credentials (final installed OS) ---------------------------------------
+# SSH public key written to the final OS's authorized_keys.
 DEFAULT_SSH_KEY=''
+# Login username / password for the final OS.
+DEFAULT_USERNAME=''
+DEFAULT_PASSWORD=''
+# SSH port for the final OS (built-in default 22 when left empty).
+DEFAULT_SSH_PORT=''
 
+# --- Network -----------------------------------------------------------------
+# Initial network-mode selection: dhcp (default) or static. When static, the
+# three fields below pre-fill the address / gateway / DNS prompts.
+DEFAULT_NETWORK_MODE='dhcp'
+DEFAULT_NETWORK_IPV4=''
+DEFAULT_NETWORK_GATEWAY=''
+DEFAULT_NETWORK_DNS=''
+
+# --- Proxy -------------------------------------------------------------------
+# Egress proxy for restricted networks. All five fields are skippable.
 DEFAULT_PROXY_HTTP=''
 DEFAULT_PROXY_HTTPS=''
 DEFAULT_PROXY_ALL=''

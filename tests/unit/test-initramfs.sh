@@ -5,8 +5,8 @@
 #   1. stage0/features.d/stage0.files bakes the stage0 apkovl
 #      (/stage0.apkovl.tar.gz) rather than individual payload/tool paths;
 #   2. the build helper's plan stages the payload into the apkovl and emits
-#      `chmod +x` for menu/disk-prep/rescue/stage0-main/stage1-install/
-#      reinstall-adapter + `tar -czf` for the apkovl;
+#      `chmod +x` for stage0-main/stage0-login/menu/disk-prep/stage1-install/
+#      reinstall-adapter/rescue + `tar -czf` for the apkovl;
 #   3. the mkinitfs command uses `-F` with the `base` + `stage0` feature;
 #   4. DRY_RUN=1 performs no staging/tar and no mkinitfs.
 #
@@ -87,21 +87,16 @@ export APKOVL_OUT="$tmpdir/apkovl.tar.gz"
 plan=$(build_initramfs_plan 2>"$tmpdir/plan.err"); st=$?
 assert_return_ok "build_initramfs_plan returns 0" "$st"
 
-for exe in menu disk-prep rescue stage0-main stage1-install reinstall-adapter; do
+for exe in menu disk-prep rescue stage0-main stage0-login stage1-install reinstall-adapter; do
     assert_contains "plan chmods +x $exe" \
         "chmod +x $APKOVL_STAGE/usr/local/sbin/$exe" "$plan"
 done
 
-assert_contains "plan chmods +x the boot hook" \
-    "chmod +x $APKOVL_STAGE/etc/local.d/stage0.start" "$plan"
 assert_contains "plan chmods +x stage1.start" \
     "chmod +x $APKOVL_STAGE/stage1/etc/local.d/stage1.start" "$plan"
 
 assert_contains "plan packages the payload as an apkovl" \
     "tar -czf $APKOVL_OUT -C $APKOVL_STAGE ." "$plan"
-
-assert_contains "plan enables the local service" \
-    "ln -s /etc/init.d/local $APKOVL_STAGE/etc/runlevels/default/local" "$plan"
 
 assert_contains "plan runs mkinitfs" "mkinitfs " "$plan"
 assert_contains "mkinitfs uses -F with base + network + cdrom + disk/fs + stage0" "-F 'base network cdrom ata nvme scsi usb virtio ext4 stage0'" "$plan"
@@ -110,24 +105,44 @@ case "$plan" in
     *) fail "feature list carries base and stage0" "missing base/stage0 in: $plan" ;;
 esac
 
-# Boot hook: the static local.d entry (copied by the install map) takes over
-# the console and execs the orchestrator.
-hook_file="$REPO_ROOT/stage0/payload/etc/local.d/stage0.start"
-if [ -r "$hook_file" ]; then
-    hook=$(cat "$hook_file")
-    pass "boot hook file is present"
-    assert_contains "hook defaults TERM to linux" "export TERM=linux" "$hook"
-    assert_contains "hook guards against running in stage1" "[ -x /usr/local/sbin/stage0-main ] || exit 0" "$hook"
-    assert_contains "hook auto-detects linux for VGA consoles" "tty[0-9]*) _term=linux" "$hook"
-    assert_contains "hook auto-detects vt100 for serial consoles" "*) _term=vt100" "$hook"
-    assert_contains "hook sizes the terminal before dialog" "timeout 5 resize" "$hook"
-    assert_contains "hook falls back to 80 columns when size is unknown" "COLUMNS=80" "$hook"
-    assert_contains "hook disables getty" "killall getty" "$hook"
-    assert_contains "hook execs the orchestrator" "exec /usr/local/sbin/stage0-main" "$hook"
+# Autologin: getty runs stage0-login (via `getty -n -l`), which sets up the
+# terminal and execs the orchestrator; /etc/inittab is overridden to autologin
+# the consoles into the menu instead of a root login prompt.
+login_file="$REPO_ROOT/stage0/payload/usr/local/sbin/stage0-login"
+if [ -r "$login_file" ]; then
+    login=$(cat "$login_file")
+    pass "stage0-login file is present"
+    assert_contains "login guards against running in stage1" '[ ! -x /usr/local/sbin/stage0-main ]' "$login"
+    assert_contains "login defaults TERM to linux" 'export TERM=${TERM:-linux}' "$login"
+    assert_contains "login sizes the terminal before dialog" "timeout 5 resize" "$login"
+    assert_contains "login falls back to 80 columns when size is unknown" "COLUMNS=80" "$login"
+    assert_contains "login execs the orchestrator" "exec /usr/local/sbin/stage0-main" "$login"
 else
-    fail "boot hook file is present" "missing $hook_file"
+    fail "stage0-login file is present" "missing $login_file"
 fi
-assert_contains "plan stages the boot hook" "/etc/local.d/stage0.start" "$plan"
+
+inittab_file="$REPO_ROOT/stage0/payload/etc/inittab"
+if [ -r "$inittab_file" ]; then
+    inittab=$(cat "$inittab_file")
+    pass "inittab override file is present"
+    assert_contains "inittab keeps openrc sysinit" "::sysinit:/sbin/openrc sysinit" "$inittab"
+    assert_contains "inittab keeps openrc default" "::wait:/sbin/openrc default" "$inittab"
+    assert_contains "inittab autologins tty1 into the menu" "tty1::respawn:/sbin/getty -n -l /usr/local/sbin/stage0-login" "$inittab"
+    assert_contains "inittab autologins the serial console" "ttyS0::respawn:/sbin/getty -L -n -l /usr/local/sbin/stage0-login" "$inittab"
+else
+    fail "inittab override file is present" "missing $inittab_file"
+fi
+stage1_inittab_file="$REPO_ROOT/stage1/etc/inittab"
+if [ -r "$stage1_inittab_file" ]; then
+    stage1_inittab=$(cat "$stage1_inittab_file")
+    pass "stage1 inittab file is present"
+    assert_contains "stage1 inittab uses a plain getty (no autologin)" "tty1::respawn:/sbin/getty 38400 tty1" "$stage1_inittab"
+else
+    fail "stage1 inittab file is present" "missing $stage1_inittab_file"
+fi
+assert_contains "plan stages the login replacement" "/usr/local/sbin/stage0-login" "$plan"
+assert_contains "plan stages the inittab override" "/etc/inittab" "$plan"
+assert_contains "plan stages the stage1 inittab" "/stage1/etc/inittab" "$plan"
 assert_contains "plan stages the defaults file" "/etc/netinstall/defaults.conf" "$plan"
 
 # DEFAULTS_FILE override: when set, the plan copies it over the baked defaults.

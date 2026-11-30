@@ -88,7 +88,15 @@ EOF
 cat > "$STUB_REINSTALL" <<EOF
 #!/bin/sh
 printf 'EXECUTED\n' > "$REINSTALL_MARKER"
+printf 'EXECUTED-OUT\n'
 exit 0
+EOF
+
+STUB_REINSTALL_FAIL="$tmpdir/stub-reinstall-fail"
+cat > "$STUB_REINSTALL_FAIL" <<'EOF'
+#!/bin/sh
+printf 'boom\n' >&2
+exit 7
 EOF
 
 cat > "$STUB_REBOOT" <<EOF
@@ -97,7 +105,7 @@ printf 'REBOOTED\n' > "$REBOOT_MARKER"
 exit 0
 EOF
 
-chmod +x "$STUB_ADAPTER" "$STUB_ADAPTER_FAIL" "$STUB_REINSTALL" "$STUB_REBOOT"
+chmod +x "$STUB_ADAPTER" "$STUB_ADAPTER_FAIL" "$STUB_REINSTALL" "$STUB_REINSTALL_FAIL" "$STUB_REBOOT"
 
 # ---------------------------------------------------------------------------
 # Behavioural tests (only meaningful once the component exists).
@@ -109,7 +117,9 @@ run_tests() {
     NETINSTALL_REINSTALL="$STUB_REINSTALL"
     NETINSTALL_SERIAL_DEV="$SERIAL_LOG"
     NETINSTALL_REBOOT="$STUB_REBOOT"
-    export NETINSTALL_CONFIG NETINSTALL_ADAPTER NETINSTALL_REINSTALL NETINSTALL_SERIAL_DEV NETINSTALL_REBOOT
+    NETINSTALL_LOG="$tmpdir/stage1.log"
+    NETINSTALL_SKIP_PREP=1
+    export NETINSTALL_CONFIG NETINSTALL_ADAPTER NETINSTALL_REINSTALL NETINSTALL_SERIAL_DEV NETINSTALL_REBOOT NETINSTALL_LOG NETINSTALL_SKIP_PREP
     unset http_proxy https_proxy all_proxy no_proxy github_proxy
 
     # --- (1) valid config + stubbed adapter, DRY_RUN=1 --------------------
@@ -198,6 +208,35 @@ run_tests() {
         pass "firstboot reboots after reinstall.sh succeeds"
     else
         fail "firstboot reboots after reinstall.sh succeeds" "marker absent"
+    fi
+    assert_contains "reinstall output is logged" "EXECUTED-OUT" "$(cat "$NETINSTALL_LOG")"
+
+    # --- (7) reinstall.sh fails -> non-zero, logged, no reboot -------------
+    rm -f "$REBOOT_MARKER"
+    NETINSTALL_REINSTALL="$STUB_REINSTALL_FAIL"
+    stage1_firstboot > "$tmpdir/out7" 2>"$tmpdir/err7"
+    st=$?
+    assert_eq "failing reinstall.sh status is propagated" "7" "$st"
+    if [ -e "$REBOOT_MARKER" ]; then
+        fail "failing reinstall.sh does not reboot" "reboot ran"
+    else
+        pass "failing reinstall.sh does not reboot"
+    fi
+    assert_contains "failing reinstall.sh is logged" "status 7" "$(cat "$NETINSTALL_LOG")"
+    NETINSTALL_REINSTALL="$STUB_REINSTALL"
+
+    # --- (8) boot entry not recorded -> no reboot (no stage1 loop) ----------
+    rm -f "$REBOOT_MARKER"
+    NETINSTALL_SKIP_PREP=0
+    stage1_prepare() { :; }
+    stage1_verify_handoff() { return 1; }
+    stage1_firstboot > "$tmpdir/out8" 2>"$tmpdir/err8"
+    st=$?
+    assert_return_fail "missing handoff returns non-zero" "$st"
+    if [ -e "$REBOOT_MARKER" ]; then
+        fail "missing handoff does not reboot" "reboot ran"
+    else
+        pass "missing handoff does not reboot"
     fi
 }
 

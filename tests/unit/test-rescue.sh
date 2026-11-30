@@ -15,7 +15,8 @@
 # PORT, -s disables password authentication, -g disables root password auth,
 # -D <dir> points dropbear at the directory containing `authorized_keys`, and
 # -r/-R reference/create host keys. Password auth is therefore disabled via -s,
-# and key auth is supplied via -D <dir> + -r <hostkeys>.
+# and key auth reads root's ~/.ssh/authorized_keys (Alpine's dropbear has no
+# -D option).
 #
 # Run with: sh tests/unit/test-rescue.sh
 
@@ -104,8 +105,7 @@ assert_contains "dropbear command names the dropbear binary" "dropbear" "$ssh_cm
 assert_contains "dropbear listens on the configured port (-p)" "-p" "$ssh_cmd"
 assert_contains "dropbear port value is 22" "22" "$ssh_cmd"
 assert_contains "dropbear disables password auth (-s)" "-s" "$ssh_cmd"
-assert_contains "dropbear uses the authorized_keys directory (-D)" "-D" "$ssh_cmd"
-assert_contains "dropbear authorized-key path is the configured dir" "$tmpdir/authkeys" "$ssh_cmd"
+assert_not_contains "dropbear does not pass -D (unsupported by Alpine dropbear)" "-D" "$ssh_cmd"
 assert_contains "dropbear creates host keys as required (-R)" "-R" "$ssh_cmd"
 assert_contains "dropbear references an ed25519 host key (-r)" "dropbear_ed25519_host_key" "$ssh_cmd"
 assert_contains "dropbear references a rsa host key (-r)" "dropbear_rsa_host_key" "$ssh_cmd"

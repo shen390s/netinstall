@@ -150,7 +150,7 @@ assert_contains "unsupported OS reports selection" "unsupported" "$(cat "$tmpdir
 
 argv=$(adapter_argv "$f_creds")
 assert_eq "credentials/access argv" \
-    "debian 12 --username operator --password s3cr3t --ssh-key 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample' --ssh-port 2222 --web-port 5666 --frpc-config /etc/frpc.ini" \
+    "debian 12 --username operator --ssh-key 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample' --ssh-port 2222 --web-port 5666 --frpc-config /etc/frpc.ini" \
     "$argv"
 
 # ---------------------------------------------------------------------------

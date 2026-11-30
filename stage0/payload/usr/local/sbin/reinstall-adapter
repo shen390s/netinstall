@@ -145,6 +145,12 @@ map_config_to_reinstall() {
     _web_port=$(adapter_json_get_num "$_cfg" webPort)
     _frpc_config=$(adapter_json_get_str "$_cfg" frpcConfig)
 
+    # reinstall.sh rejects --password together with --ssh-key ("Cannot set both
+    # password and ssh key") and exits 1. A config can still carry both (written
+    # by an older menu, or edited by hand), so prefer the key and drop the
+    # password, matching what the menu does.
+    [ -n "$_ssh_key" ] && _password=''
+
     [ -n "$_username" ] && _argv="$_argv --username $(adapter_shell_quote "$_username")"
     [ -n "$_password" ] && _argv="$_argv --password $(adapter_shell_quote "$_password")"
     [ -n "$_ssh_key" ] && _argv="$_argv --ssh-key $(adapter_shell_quote "$_ssh_key")"

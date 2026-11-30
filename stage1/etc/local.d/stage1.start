@@ -11,11 +11,16 @@
 # the resolved reinstall.sh argv + proxy env block on stdout (and export the
 # proxy env) without executing reinstall.sh.
 #
+# OpenRC discards this script's stdout/stderr, so everything it does is logged
+# to NETINSTALL_LOG (default /var/log/stage1.log) and the console.
+#
 # Overridable seams (env):
 #   NETINSTALL_CONFIG      config path       (default /etc/netinstall/config.json)
 #   NETINSTALL_ADAPTER     adapter path      (default /usr/local/sbin/reinstall-adapter)
 #   NETINSTALL_REINSTALL   reinstall.sh path (default /usr/local/sbin/reinstall.sh)
 #   NETINSTALL_SERIAL_DEV  serial device     (default /dev/console)
+#   NETINSTALL_LOG         log file          (default /var/log/stage1.log)
+#   NETINSTALL_SKIP_PREP=1 skip host prep (network, /boot mount, handoff check)
 #   DRY_RUN=1              emit, don't exec
 #
 # Requirement coverage: 7.2 (auto-start install on next boot), 9.2 (no operator
@@ -30,19 +35,165 @@ NETINSTALL_ADAPTER=${NETINSTALL_ADAPTER:-/usr/local/sbin/reinstall-adapter}
 NETINSTALL_REINSTALL=${NETINSTALL_REINSTALL:-/usr/local/sbin/reinstall.sh}
 NETINSTALL_SERIAL_DEV=${NETINSTALL_SERIAL_DEV:-/dev/console}
 NETINSTALL_REBOOT=${NETINSTALL_REBOOT:-reboot}
+NETINSTALL_LOG=${NETINSTALL_LOG:-/var/log/stage1.log}
 
 # stage1_log <message>
-# Write a single progress/error line to the serial console. Never blocks: falls
-# back to stderr if the serial device is unavailable, so failure reporting
-# cannot hang the boot.
+# Write a single progress/error line to the log file and the serial console.
+# Never blocks: falls back to stderr if the serial device is unavailable, so
+# failure reporting cannot hang the boot.
 stage1_log() {
     _msg=${1:-}
     [ -n "$_msg" ] || return 1
-    if printf '[stage1] %s\n' "$_msg" >> "$NETINSTALL_SERIAL_DEV" 2>/dev/null; then
+    printf '[stage1] %s\n' "$_msg" 2>/dev/null >> "$NETINSTALL_LOG" || true
+    # Run by hand from a terminal (ssh/console): show it there too.
+    [ -t 1 ] && printf '[stage1] %s\n' "$_msg"
+    if printf '[stage1] %s\n' "$_msg" 2>/dev/null >> "$NETINSTALL_SERIAL_DEV"; then
         return 0
     fi
     printf '[stage1] %s\n' "$_msg" >&2
     return 0
+}
+
+# stage1_tee
+# Copy stdin to the log file, the serial console (when writable), and the
+# caller's terminal when the script is run by hand.
+stage1_tee() {
+    if [ -t 1 ]; then
+        tee -a "$NETINSTALL_LOG"
+        return 0
+    fi
+    if : 2>/dev/null >> "$NETINSTALL_SERIAL_DEV"; then
+        tee -a "$NETINSTALL_LOG" 2>/dev/null >> "$NETINSTALL_SERIAL_DEV"
+    else
+        tee -a "$NETINSTALL_LOG" 2>/dev/null > /dev/null
+    fi
+}
+
+# stage1_is_mounted <mountpoint>
+stage1_is_mounted() {
+    awk -v mp="$1" '$2 == mp { found = 1 } END { exit !found }' /proc/mounts 2>/dev/null
+}
+
+# stage1_has_default_route
+stage1_has_default_route() {
+    ip -4 route show default 2>/dev/null | grep -q .
+}
+
+# stage1_network
+# Bring up every physical interface and get a DHCP lease on one that has a
+# link. Interface names are not assumed (eth0, ens3, enp1s0, ...), the link is
+# given time to come up, and DHCP is retried: a single `udhcpc -n` right after
+# `ip link set up` usually runs before the carrier is ready and fails.
+stage1_network() {
+    _ifaces=''
+    for _p in /sys/class/net/*; do
+        _if=${_p##*/}
+        [ "$_if" = lo ] && continue
+        [ -e "$_p/device" ] || continue
+        ip link set "$_if" up 2>/dev/null || true
+        _ifaces="$_ifaces $_if"
+    done
+
+    _try=0
+    while [ "$_try" -lt 6 ]; do
+        stage1_has_default_route && return 0
+        for _if in $_ifaces; do
+            [ "$(cat "/sys/class/net/$_if/carrier" 2>/dev/null)" = 1 ] || continue
+            udhcpc -i "$_if" -q -n -t 3 -T 2 >/dev/null 2>&1 || true
+            stage1_has_default_route && return 0
+        done
+        _try=$((_try + 1))
+        sleep 3
+    done
+    stage1_log "no default route after DHCP; continuing anyway"
+    return 0
+}
+
+# stage1_mount_boot
+# reinstall.sh edits the bootloader under /boot (grubenv, custom.cfg) and, on
+# UEFI, the ESP. If those partitions are not mounted the edits land on the root
+# filesystem, are hidden by the real mount at the next boot, and the machine
+# comes back up in stage1. Mount whatever fstab lists; only when /boot is not
+# in fstab on a BIOS system fall back to the setup-disk layout (<disk>1 = /boot).
+# Does not depend on lsblk, which the minimal stage1 system does not ship.
+stage1_mount_boot() {
+    for _mp in /boot /boot/efi; do
+        stage1_is_mounted "$_mp" && continue
+        grep -qs "[[:space:]]$_mp[[:space:]]" /etc/fstab || continue
+        mount "$_mp" 2>/dev/null || stage1_log "failed to mount $_mp from fstab"
+    done
+
+    [ -d /sys/firmware/efi ] && return 0
+    stage1_is_mounted /boot && return 0
+    grep -qs '[[:space:]]/boot[[:space:]]' /etc/fstab && return 0
+
+    _rdev=$(awk '$2 == "/" { d = $1 } END { print d }' /proc/mounts 2>/dev/null)
+    _rn=${_rdev##*/}
+    [ -e "/sys/class/block/$_rn/partition" ] || return 0
+    _disk=$(basename "$(dirname "$(readlink -f "/sys/class/block/$_rn")")")
+    case "$_disk" in
+        *[0-9]) _boot="/dev/${_disk}p1" ;;
+        *)      _boot="/dev/${_disk}1" ;;
+    esac
+    mount "$_boot" /boot 2>/dev/null || stage1_log "failed to mount $_boot on /boot"
+    return 0
+}
+
+# stage1_prepare
+# Make the freshly-installed system able to run reinstall.sh.
+stage1_prepare() {
+    # The installed root can come up mounted ro; reinstall.sh runs apk (and
+    # writes to the disk), which needs a writable root. Remount rw.
+    mount -o remount,rw / 2>/dev/null || true
+
+    stage1_network
+    stage1_log "network: $(ip -4 -o addr show scope global 2>/dev/null | awk '{printf "%s %s  ", $2, $4}')(ssh root@<ip>)"
+    # reinstall.sh uses bash process substitution (<(...)/>(...)), which
+    # resolves through /dev/fd/N. busybox mdev does not create /dev/fd, so link
+    # it (and the std* devices) to /proc/self/fd.
+    [ -e /dev/fd ] || ln -s /proc/self/fd /dev/fd 2>/dev/null || true
+    [ -e /dev/stdin ] || ln -s /proc/self/fd/0 /dev/stdin 2>/dev/null || true
+    [ -e /dev/stdout ] || ln -s /proc/self/fd/1 /dev/stdout 2>/dev/null || true
+    [ -e /dev/stderr ] || ln -s /proc/self/fd/2 /dev/stderr 2>/dev/null || true
+
+    stage1_mount_efivars
+    stage1_mount_boot
+}
+
+# stage1_mount_efivars
+# On UEFI, reinstall.sh adds its boot entry and sets BootNext with efibootmgr,
+# which needs efivarfs. The minimal stage1 system does not mount it, so
+# efibootmgr reports "EFI variables are not supported on this system" and
+# reinstall.sh exits 1 ("Could not add efi entry"). No-op on BIOS.
+stage1_mount_efivars() {
+    [ -d /sys/firmware/efi ] || return 0
+    _ev=/sys/firmware/efi/efivars
+    stage1_is_mounted "$_ev" && return 0
+    modprobe efivarfs 2>/dev/null || true
+    mount -t efivarfs efivarfs "$_ev" 2>/dev/null \
+        || stage1_log "failed to mount efivarfs on $_ev"
+    return 0
+}
+
+# stage1_verify_handoff
+# After reinstall.sh succeeds, confirm the one-shot boot entry for the new OS
+# was recorded. Rebooting without it lands back in stage1, which would run
+# reinstall.sh again on every boot. Returns non-zero when it is absent.
+stage1_verify_handoff() {
+    if [ -d /sys/firmware/efi ]; then
+        command -v efibootmgr >/dev/null 2>&1 || return 0
+        efibootmgr 2>/dev/null | grep -q '^BootNext' && return 0
+        stage1_log "reinstall.sh finished but UEFI BootNext is not set; not rebooting"
+        return 1
+    fi
+    command -v grub-editenv >/dev/null 2>&1 || return 0
+    grub-editenv list 2>/dev/null | grep -q '^next_entry=.' && return 0
+    if stage1_is_mounted /boot; then
+        stage1_log "reinstall.sh finished but grub next_entry is not set; not rebooting"
+    else
+        stage1_log "reinstall.sh finished but /boot is not mounted, so its grub changes were lost; not rebooting"
+    fi
+    return 1
 }
 
 # stage1_firstboot
@@ -55,29 +206,8 @@ stage1_firstboot() {
     _adapter=${NETINSTALL_ADAPTER:-/usr/local/sbin/reinstall-adapter}
     _reinstall=${NETINSTALL_REINSTALL:-/usr/local/sbin/reinstall.sh}
 
-    # The installed root can come up mounted ro; reinstall.sh runs apk (and
-    # writes to the disk), which needs a writable root. Remount rw.
-    mount -o remount,rw / 2>/dev/null || true
-
-    # Bring up DHCP on eth0 so reinstall.sh can reach the repository; the
-    # freshly-installed system has the interface down and no persisted lease.
-    ip link set eth0 up 2>/dev/null || true
-    udhcpc -i eth0 -q -n 2>/dev/null || true
-
-    # reinstall.sh uses bash process substitution (<(...)/>(...)), which
-    # resolves through /dev/fd/N. busybox mdev does not create /dev/fd, so link
-    # it (and the std* devices) to /proc/self/fd.
-    [ -e /dev/fd ] || ln -s /proc/self/fd /dev/fd 2>/dev/null || true
-    [ -e /dev/stdin ] || ln -s /proc/self/fd/0 /dev/stdin 2>/dev/null || true
-    [ -e /dev/stdout ] || ln -s /proc/self/fd/1 /dev/stdout 2>/dev/null || true
-    [ -e /dev/stderr ] || ln -s /proc/self/fd/2 /dev/stderr 2>/dev/null || true
-
-    # Mount the boot partition so reinstall.sh's grub-editenv can reach
-    # /boot/grub/grubenv. The installed layout is <disk>1=boot, <disk>2=swap,
-    # <disk>3=root, and /boot is not auto-mounted.
-    _root_dev=$(mount | awk '$3=="/" {print $1}' 2>/dev/null)
-    _disk=$(lsblk -rno PKNAME "$_root_dev" 2>/dev/null | head -1)
-    [ -n "$_disk" ] && mount "/dev/${_disk}1" /boot 2>/dev/null || true
+    stage1_log "firstboot started ($0 $*)"
+    [ "${NETINSTALL_SKIP_PREP:-0}" = 1 ] || stage1_prepare
 
     # 1. Config must be present and accessible; otherwise fail closed.
     [ -r "$_config" ] || {
@@ -87,7 +217,7 @@ stage1_firstboot() {
 
     # 2. Reuse the adapter for the whole config -> argv/env mapping. Its stdout
     #    is: line 1 = reinstall.sh argv; lines 2..N = proxy env block.
-    _out=$("$_adapter" "$_config") || {
+    _out=$(if [ -t 2 ]; then "$_adapter" "$_config"; else "$_adapter" "$_config" 2>>"$NETINSTALL_LOG"; fi) || {
         _st=$?
         stage1_log "reinstall-adapter failed (status $_st)"
         return "$_st"
@@ -111,14 +241,31 @@ stage1_firstboot() {
     fi
 
     # 5. Launch the pinned reinstall bundle with the resolved argv in the
-    #    foreground, its output on the serial console. The OpenRC local service
-    #    runs local.d scripts with `keyword -timeout` (no timeout), so a long
-    #    install is fine. reinstall.sh sets up the bootloader but does not
-    #    reboot itself; reboot directly once it succeeds.
+    #    foreground. The OpenRC local service runs local.d scripts with
+    #    `keyword -timeout` (no timeout), so a long install is fine.
+    #    reinstall.sh sets up the bootloader but does not reboot itself; reboot
+    #    directly once it succeeds and the boot entry is confirmed.
     #    DRY_RUN=1 stops here (emit-only, no launch).
     [ "${DRY_RUN:-0}" = 1 ] && return 0
     eval "set -- $_argv_line"
-    "$_reinstall" "$@" >>"$NETINSTALL_SERIAL_DEV" 2>&1 || return $?
+    stage1_log "starting $_reinstall (log: $NETINSTALL_LOG)"
+    # stdin is /dev/null so a missing credential fails instead of hanging the
+    # boot on a prompt. Output goes to the log and the console; the exit status
+    # is carried out of the pipeline through a file.
+    _rcfile="$NETINSTALL_LOG.rc"
+    rm -f "$_rcfile" 2>/dev/null
+    { "$_reinstall" "$@" < /dev/null 2>&1; echo $? > "$_rcfile"; } | stage1_tee
+    _st=$(cat "$_rcfile" 2>/dev/null)
+    _st=${_st:-1}
+    if [ "$_st" -ne 0 ]; then
+        stage1_log "reinstall.sh failed (status $_st); see $NETINSTALL_LOG"
+        return "$_st"
+    fi
+    if [ "${NETINSTALL_SKIP_PREP:-0}" != 1 ]; then
+        stage1_verify_handoff || return 1
+    fi
+    stage1_log "reinstall.sh finished; rebooting into the new OS"
+    sync
     "$NETINSTALL_REBOOT" -f
 }
 

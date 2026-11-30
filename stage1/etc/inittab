@@ -1,0 +1,27 @@
+# /etc/inittab — stage1 minimal system (plain text console, no autologin).
+#
+# This is the stock Alpine inittab. stage1-install copies it into the installed
+# stage1 root to overwrite the stage0 /etc/inittab (the getty autologin override)
+# that leaks in via setup-disk's lbu backup. Stage1 must boot with a normal login
+# console, not the stage0 installer autologin.
+
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+
+# Set up a couple of getty's
+tty1::respawn:/sbin/getty 38400 tty1
+tty2::respawn:/sbin/getty 38400 tty2
+tty3::respawn:/sbin/getty 38400 tty3
+tty4::respawn:/sbin/getty 38400 tty4
+tty5::respawn:/sbin/getty 38400 tty5
+tty6::respawn:/sbin/getty 38400 tty6
+
+# Put a getty on the serial port
+#ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100
+
+# Stuff to do for the 3-finger salute
+::ctrlaltdel:/sbin/reboot
+
+# Stuff to do before rebooting
+::shutdown:/sbin/openrc shutdown

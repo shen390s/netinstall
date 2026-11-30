@@ -174,10 +174,17 @@ for missing_out in "$OUT_DIR/netboot" "$OUT_DIR/iso" "$OUT_DIR/initramfs-stage0"
 done
 
 # ---------------------------------------------------------------------------
-# (6) build-time defaults (DEFAULT_SSH_KEY / DEFAULT_PROXY_*) -> defaults.conf
+# (6) build-time defaults (DEFAULT_SSH_KEY / DEFAULT_*_) -> defaults.conf
 # ---------------------------------------------------------------------------
 export DEFAULT_SSH_KEY="ssh-ed25519 AAAAtest"
 export DEFAULT_PROXY_HTTP="http://proxy.example:8080"
+export DEFAULT_USERNAME="ops"
+export DEFAULT_PASSWORD="changeme"
+export DEFAULT_SSH_PORT="2222"
+export DEFAULT_NETWORK_MODE="static"
+export DEFAULT_NETWORK_IPV4="192.168.1.10/24"
+export DEFAULT_NETWORK_GATEWAY="192.168.1.1"
+export DEFAULT_NETWORK_DNS="1.1.1.1"
 
 mkdir -p "$OUT_DIR"   # build_assemble_run normally creates this before writing
 
@@ -187,17 +194,34 @@ assert_contains "build_defaults_file returns a path under OUT_DIR" \
 
 build_write_defaults "$dfile"; wst=$?
 assert_return_ok "build_write_defaults returns 0" "$wst"
+dconf=$(cat "$dfile")
 assert_contains "defaults file carries the SSH key" \
-    "DEFAULT_SSH_KEY='ssh-ed25519 AAAAtest'" "$(cat "$dfile")"
+    "DEFAULT_SSH_KEY='ssh-ed25519 AAAAtest'" "$dconf"
+assert_contains "defaults file carries the username" \
+    "DEFAULT_USERNAME='ops'" "$dconf"
+assert_contains "defaults file carries the password" \
+    "DEFAULT_PASSWORD='changeme'" "$dconf"
+assert_contains "defaults file carries the SSH port" \
+    "DEFAULT_SSH_PORT='2222'" "$dconf"
+assert_contains "defaults file carries the network mode" \
+    "DEFAULT_NETWORK_MODE='static'" "$dconf"
+assert_contains "defaults file carries the static ipv4" \
+    "DEFAULT_NETWORK_IPV4='192.168.1.10/24'" "$dconf"
+assert_contains "defaults file carries the static gateway" \
+    "DEFAULT_NETWORK_GATEWAY='192.168.1.1'" "$dconf"
+assert_contains "defaults file carries the static dns" \
+    "DEFAULT_NETWORK_DNS='1.1.1.1'" "$dconf"
 assert_contains "defaults file carries the HTTP proxy" \
-    "DEFAULT_PROXY_HTTP='http://proxy.example:8080'" "$(cat "$dfile")"
+    "DEFAULT_PROXY_HTTP='http://proxy.example:8080'" "$dconf"
 
 plan6=$(build_assemble_plan 2>"$tmpdir/plan6.err"); st6=$?
 assert_return_ok "build_assemble_plan with defaults returns 0" "$st6"
 assert_contains "plan passes DEFAULTS_FILE to build-initramfs" \
     "DEFAULTS_FILE='$OUT_DIR/defaults.conf'" "$plan6"
 
-unset DEFAULT_SSH_KEY DEFAULT_PROXY_HTTP
+unset DEFAULT_SSH_KEY DEFAULT_PROXY_HTTP DEFAULT_USERNAME DEFAULT_PASSWORD \
+    DEFAULT_SSH_PORT DEFAULT_NETWORK_MODE DEFAULT_NETWORK_IPV4 \
+    DEFAULT_NETWORK_GATEWAY DEFAULT_NETWORK_DNS
 dfile2=$(build_defaults_file "$OUT_DIR")
 if [ -z "$dfile2" ]; then
     pass "build_defaults_file empty when no defaults are set"

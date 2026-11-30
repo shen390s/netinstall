@@ -189,6 +189,13 @@ menu_config_emit() {
         *[!0-9]*) echo "menu: sshPort must be an integer [$_ssh_port]" >&2; return 1 ;;
     esac
 
+    # reinstall.sh accepts a password OR an ssh key, not both (its
+    # verify_os_args rejects the combination).
+    if [ -n "$_pass" ] && [ -n "$_ssh_key" ]; then
+        echo "menu: password and ssh key are mutually exclusive (set one, not both)" >&2
+        return 1
+    fi
+
     # 5) Assemble the JSON object.
     _td_json="\"targetDisk\":{\"id\":\"$(menu_json_escape "$_disk_id")\",\"model\":\"$(menu_json_escape "$_disk_model")\",\"serial\":\"$(menu_json_escape "$_disk_serial")\",\"size\":\"$(menu_json_escape "$_disk_size")\"}"
 
@@ -346,12 +353,17 @@ menu_dialog_input() {
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
 }
 
-# menu_dialog_select <title> [tag item ...] — menu; echo the chosen tag.
+# menu_dialog_select <title> <default-tag> [tag item ...] — menu; echo the chosen
+# tag. A non-empty <default-tag> is pre-highlighted via dialog --default-item.
 menu_dialog_select() {
-    _title=$1
-    shift
+    _title=$1; _default=${2:-}
+    shift 2
     _f="$MENU_TMPDIR/select"
-    dialog --menu "$_title" 0 0 0 "$@" 2>"$_f" >&3 || return 1
+    if [ -n "$_default" ]; then
+        dialog --default-item "$_default" --menu "$_title" 0 0 0 "$@" 2>"$_f" >&3 || return 1
+    else
+        dialog --menu "$_title" 0 0 0 "$@" 2>"$_f" >&3 || return 1
+    fi
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
 }
 
@@ -379,8 +391,8 @@ menu_main() {
     MENU_TMPDIR=$(mktemp -d) || return 1
     trap 'rm -rf "$MENU_TMPDIR"' EXIT HUP INT TERM
 
-    # Load build-time defaults (default SSH key / proxy) baked into the image,
-    # if present. They pre-fill the corresponding prompts.
+    # Load build-time defaults (SSH key, credentials, network, proxy) baked into
+    # the image, if present. They pre-fill the corresponding prompts.
     [ -r "$MENU_DEFAULTS" ] && . "$MENU_DEFAULTS"
 
     # Keep a handle on the real terminal. dialog draws its widgets on stdout,
@@ -403,7 +415,7 @@ $(disk_list)
 EOF
     [ "$#" -gt 0 ] || { echo "menu: no disks found; aborting to rescue" >&2; return 1; }
 
-    _chosen=$(menu_dialog_select "Select target disk (model | serial | size)" "$@") || return 1
+    _chosen=$(menu_dialog_select "Select target disk (model | serial | size)" "" "$@") || return 1
     IFS='|' read -r _disk_id _disk_model _disk_serial _disk_size <<EOF
 $(grep -F "$_chosen|" "$_disk_file" | head -n 1)
 EOF
@@ -425,7 +437,7 @@ $(menu_catalog_list)
 EOF
     [ "$#" -gt 0 ] || { echo "menu: OS catalog is empty" >&2; return 1; }
 
-    _os_choice=$(menu_dialog_select "Select operating system" "$@") || return 1
+    _os_choice=$(menu_dialog_select "Select operating system" "" "$@") || return 1
     _os_cat=${_os_choice%%|*}
     _os_rest=${_os_choice#*|}
     _os_distro=${_os_rest%%|*}
@@ -443,18 +455,29 @@ EOF
     esac
 
     # --- Credentials ---------------------------------------------------------
-    _user=$(menu_dialog_input "Username (leave empty to skip)" "") || return 1
-    _pass=$(menu_dialog_input "Password (leave empty to skip)" "") || return 1
+    _user=$(menu_dialog_input "Username (leave empty to skip)" "${DEFAULT_USERNAME:-}") || return 1
+    _pass=$(menu_dialog_input "Password (leave empty to skip)" "${DEFAULT_PASSWORD:-}") || return 1
     _ssh_key=$(menu_dialog_input "SSH public key (leave empty to skip)" "${DEFAULT_SSH_KEY:-}") || return 1
-    _ssh_port=$(menu_dialog_input "SSH port" "22") || return 1
+    _ssh_port=$(menu_dialog_input "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
+
+    # reinstall.sh accepts a password OR an ssh key, not both. Prefer the key.
+    if [ -n "$_pass" ] && [ -n "$_ssh_key" ]; then
+        menu_msgbox "Password and SSH key cannot both be set.\nClearing the password (the SSH key is kept)."
+        _pass=''
+    fi
 
     # --- Network -------------------------------------------------------------
-    _net_mode=$(menu_dialog_select "Network mode" dhcp "DHCP" static "Static") || return 1
+    _net_default=${DEFAULT_NETWORK_MODE:-dhcp}
+    case "$_net_default" in
+        dhcp|static) ;;
+        *) _net_default=dhcp ;;
+    esac
+    _net_mode=$(menu_dialog_select "Network mode" "$_net_default" dhcp "DHCP" static "Static") || return 1
     _net_ipv4=''; _net_gateway=''; _net_dns=''
     if [ "$_net_mode" = "static" ]; then
-        _net_ipv4=$(menu_dialog_input "IPv4 address (CIDR)" "") || return 1
-        _net_gateway=$(menu_dialog_input "Gateway" "") || return 1
-        _net_dns=$(menu_dialog_input "DNS server (optional)" "") || return 1
+        _net_ipv4=$(menu_dialog_input "IPv4 address (CIDR)" "${DEFAULT_NETWORK_IPV4:-}") || return 1
+        _net_gateway=$(menu_dialog_input "Gateway" "${DEFAULT_NETWORK_GATEWAY:-}") || return 1
+        _net_dns=$(menu_dialog_input "DNS server (optional)" "${DEFAULT_NETWORK_DNS:-}") || return 1
     fi
 
     # --- Proxy ---------------------------------------------------------------
@@ -490,6 +513,11 @@ EOF
 # menu_yesno <question> — dialog yes/no; return 0 on yes, 1 on no/cancel.
 menu_yesno() {
     dialog --yesno "$1" 0 0 >&3
+}
+
+# menu_msgbox <message> — show a dialog message box.
+menu_msgbox() {
+    dialog --msgbox "$1" 0 0 >&3
 }
 
 # ---------------------------------------------------------------------------

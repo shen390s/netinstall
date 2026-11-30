@@ -78,8 +78,8 @@ GOOD_ID="$tmpdir/ata-Good_SSD_SERIAL"
 WRONG_ID="$tmpdir/zzz-Wrong_SSD"
 MISSING_ID="$tmpdir/ata-No_Such_Disk"
 
-bios_expected='yes | BOOTLOADER=grub setup-disk -m sys /dev/sda'
-uefi_expected='yes | USE_EFI=1 BOOTLOADER=grub setup-disk -m sys /dev/sda'
+bios_expected='yes | BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys /dev/sda'
+uefi_expected='yes | USE_EFI=1 BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys /dev/sda'
 
 # ---------------------------------------------------------------------------
 # (1) valid by-id target + bios -> setup-disk -m sys + BIOS bootloader
@@ -148,6 +148,33 @@ printf '%s\n' "mount $*" >> "$FAKE_LOG"
 EOF
 chmod +x "$fakebin/setup-disk" "$fakebin/lsblk" "$fakebin/mount"
 
+# The wipe step runs dd/blockdev/mdev: stub them so the test can never touch a
+# real block device, and point it at a fake sysfs describing sda + 3 partitions.
+for _c in dd blockdev mdev; do
+    printf '#!/bin/sh\nprintf "%%s\\n" "%s $*" >> "$FAKE_LOG"\n' "$_c" > "$fakebin/$_c"
+    chmod +x "$fakebin/$_c"
+done
+fakesys=$(mktemp -d) || exit 1
+mkdir -p "$fakesys/sda/sda1" "$fakesys/sda/sda2" "$fakesys/sda/sda3" "$fakesys/sda/queue"
+echo 33554432 > "$fakesys/sda/size"
+for _p in 1 2 3; do echo "$_p" > "$fakesys/sda/sda$_p/partition"; done
+export DISK_PREP_SYSFS="$fakesys"
+
+# --- wipe plan (pure) -------------------------------------------------------
+wipe=$(disk_prep_wipe_plan sda "$fakesys"); st=$?
+assert_return_ok "wipe plan returns 0" "$st"
+wipe_expected='dd if=/dev/zero of=/dev/sda1 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of=/dev/sda2 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of=/dev/sda3 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of=/dev/sda bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of=/dev/sda bs=512 seek=33552384 count=2048 conv=notrunc,fsync 2>/dev/null
+blockdev --rereadpt /dev/sda 2>/dev/null || true'
+assert_eq "wipe plan zeroes partitions, disk head and backup GPT tail" "$wipe_expected" "$wipe"
+assert_not_contains "wipe plan skips non-partition sysfs entries" "/dev/queue" "$wipe"
+wipe=$(disk_prep_wipe_plan nosuch "$fakesys" 2>/dev/null); st=$?
+assert_return_fail "wipe plan refuses an unknown device" "$st"
+assert_eq "unknown device emits no wipe" "" "$wipe"
+
 # sysroot seam for the remount + grub-default append
 remount_root=$(mktemp -d) || exit 1
 mkdir -p "$remount_root/etc/default"
@@ -169,12 +196,28 @@ disk_prep_run "$GOOD_ID" bios "$tmpdir" > "$tmpdir/exec.out" 2>"$tmpdir/exec.err
 assert_return_ok "non-dry-run wrapper returns 0" "$st"
 assert_contains "non-dry-run executes setup-disk" \
     "setup-disk -m sys /dev/sda" "$(cat "$fakelog")"
+assert_contains "non-dry-run wipes the backup GPT tail" \
+    "dd if=/dev/zero of=/dev/sda bs=512 seek=33552384 count=2048 conv=notrunc,fsync" "$(cat "$fakelog")"
+_first_wipe=$(grep -n '^dd ' "$fakelog" | head -1 | cut -d: -f1)
+_setup=$(grep -n '^setup-disk ' "$fakelog" | head -1 | cut -d: -f1)
+if [ -n "$_first_wipe" ] && [ -n "$_setup" ] && [ "$_first_wipe" -lt "$_setup" ]; then
+    pass "wipe runs before setup-disk"
+else
+    fail "wipe runs before setup-disk" "dd line [$_first_wipe] setup-disk line [$_setup]"
+fi
+assert_contains "non-dry-run logs the firmware layout" "firmware=bios -> MBR" "$(cat "$tmpdir/exec.out")"
 assert_contains "non-dry-run re-mounts the root partition" \
     "mount /dev/sda2" "$(cat "$fakelog")"
 assert_contains "non-dry-run pins grub default to stage1" \
     "GRUB_DEFAULT=0" "$(cat "$remount_root/etc/default/grub")"
 
-rm -rf "$tmpdir" "$fakebin" "$remount_root"
+# A failed wrong-disk guard must not wipe anything.
+: > "$fakelog"
+disk_prep_run "$WRONG_ID" bios "$tmpdir" > /dev/null 2>&1; st=$?
+assert_return_fail "guard failure returns non-zero" "$st"
+assert_eq "guard failure wipes nothing" "" "$(cat "$fakelog")"
+
+rm -rf "$tmpdir" "$fakebin" "$remount_root" "$fakesys"
 
 # ---------------------------------------------------------------------------
 # Summary

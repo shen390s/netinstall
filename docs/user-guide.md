@@ -52,6 +52,28 @@ dd if=dist/netinstall.img of=/dev/sdX bs=4M conv=fsync status=progress
 
 Replace `/dev/sdX` with the USB device (its whole contents are overwritten). The image is a byte-for-byte copy of the hybrid ISO, so it boots on both BIOS and UEFI.
 
+## Build-time defaults
+
+You can pre-fill several stage0 menu prompts at build time so operators don't have to retype them on every machine. Copy `build.conf.example` to `build.conf` in the repo root (or point `BUILD_CONFIG=/path/to/file` at a file), and set any of:
+
+| Variable | Prompt it pre-fills | Default when empty |
+| --- | --- | --- |
+| `DEFAULT_SSH_KEY` | SSH public key (final OS) | empty |
+| `DEFAULT_USERNAME` | Username (final OS) | empty |
+| `DEFAULT_PASSWORD` | Password (final OS) | empty |
+| `DEFAULT_SSH_PORT` | SSH port (final OS) | `22` |
+| `DEFAULT_NETWORK_MODE` | Network mode | `dhcp` |
+| `DEFAULT_NETWORK_IPV4` | IPv4 address (CIDR), when static | empty |
+| `DEFAULT_NETWORK_GATEWAY` | Gateway, when static | empty |
+| `DEFAULT_NETWORK_DNS` | DNS server, when static | empty |
+| `DEFAULT_PROXY_HTTP` | HTTP proxy | empty |
+| `DEFAULT_PROXY_HTTPS` | HTTPS proxy | empty |
+| `DEFAULT_PROXY_ALL` | All-protocol proxy | empty |
+| `DEFAULT_PROXY_NO` | No-proxy hosts (comma-separated) | empty |
+| `DEFAULT_PROXY_GITHUB` | GitHub proxy mirror | empty |
+
+`build.sh` bakes these into the stage0 image as `/etc/netinstall/defaults.conf`, and the menu sources that file to pre-fill the prompts. Any field left empty still has to be filled in (or skipped) by the operator. `DEFAULT_PASSWORD` and the proxy values are stored in plaintext inside the image, so treat `build.conf` as a secret.
+
 ## The stage0 menu
 
 Once the stage0 image finishes loading, it presents a `dialog` text menu over the console/serial. All choices are collected before anything is written, and nothing is written until the final confirmation.
@@ -107,7 +129,7 @@ A yes/no dialog re-displays the disk identity and warns that the operation is ir
 ## What you see during the deployment
 
 1. **Boot / menu** — the stage0 menu; no disk activity.
-2. **Disk prep** — on confirmation, stage0 runs the Alpine `setup-disk -m sys` (with `BOOTLOADER=grub`, plus a firmware-pinned `grub-install` target: `i386-pc` for BIOS, `x86_64-efi` for UEFI) to partition the disk and install a bootloader, then installs the minimal base system.
+2. **Disk prep** — on confirmation, stage0 runs the Alpine `setup-disk -m sys` (with `BOOTLOADER=grub` and `BOOT_TIMEOUT=0`, plus a firmware-pinned `grub-install` target: `i386-pc` for BIOS, `x86_64-efi` for UEFI) to partition the disk and install a bootloader, then installs the minimal base system. `BOOT_TIMEOUT=0` makes stage1's grub boot immediately (no "Alpine Linux" menu stall), and `KERNELOPTS` pins stage1's console to the same VGA text + 115200n8 serial console as stage0 (`console=...` + `nomodeset`), so stage1/reinstall output stays readable.
 3. **Stage1 install** — stage0 chroot-injects the `reinstall` bundle, the configuration (`/etc/netinstall/config.json`), the proxy profile, and the firstboot hook into the disk-installed system, and enables the OpenRC `local` service.
 4. **Reboot** — stage0 reboots into the disk.
 5. **Stage1 firstboot** — the `local.d` firstboot script reads `config.json`, maps it to a `reinstall.sh` command line, applies the proxy environment, and launches `reinstall` unattended.
@@ -133,7 +155,7 @@ The five variables are:
 
 ## Rescue and observability
 
-- **Serial console** — stage0 writes `stage0:`-prefixed progress lines and stage1 writes `[stage1] ...` lines to the serial console.
+- **Serial console** — stage0 writes `stage0:`-prefixed progress lines and stage1 writes `[stage1] ...` lines to the serial console. The serial console runs at **115200 8N1** (`console=ttyS0,115200n8`), and the interactive menu is presented there too (via a getty autologin), so set your IPMI/virtual serial terminal to 115200.
 - **HTTP progress log** — a `busybox httpd` server can serve the log directory (`/var/log/netinstall`) on port 8080. The binary and generator helpers are baked into the image but not started automatically; start it from the rescue shell if needed.
 - **Dropbear SSH rescue** — a key-based (no password) dropbear SSH server, plus host-key and `authorized_keys` generators, is baked into the image but not started automatically; start it from the rescue shell if needed.
 

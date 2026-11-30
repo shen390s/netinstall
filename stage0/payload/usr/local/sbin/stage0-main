@@ -51,6 +51,10 @@ STAGE0_STAGE1_INSTALL=${STAGE0_STAGE1_INSTALL:-/usr/local/sbin/stage1-install}
 STAGE0_SYSROOT=${STAGE0_SYSROOT:-/mnt}
 STAGE0_RESCUE=${STAGE0_RESCUE:-/usr/local/sbin/rescue}
 STAGE0_REBOOT=${STAGE0_REBOOT:-reboot}
+STAGE0_LOG=${STAGE0_LOG:-/var/log/netinstall/stage0.log}
+STAGE0_DEFAULTS=${STAGE0_DEFAULTS:-/etc/netinstall/defaults.conf}
+STAGE0_RESCUE_LIB=${STAGE0_RESCUE_LIB:-/usr/local/sbin/rescue}
+STAGE0_RESCUE_SSH=${STAGE0_RESCUE_SSH:-1}
 
 # ---------------------------------------------------------------------------
 # Step 1: firmware detection
@@ -120,13 +124,59 @@ stage0_config_disk_id() {
 
 # stage0_run <label> <command...>
 # With DRY_RUN=1 print the command instead of running it (and succeed).
+# disk-prep and stage1-install output is also appended to STAGE0_LOG so a
+# failure can be read later (or copied over SSH from the rescue shell). The
+# menu is never piped: dialog needs the terminal.
 stage0_run() {
     _label=$1; shift
     if [ "${DRY_RUN:-0}" = 1 ]; then
         printf '[dry-run] %s: %s\n' "$_label" "$*"
         return 0
     fi
-    "$@"
+    case "$_label" in
+        disk-prep|stage1-install) ;;
+        *) "$@"; return $? ;;
+    esac
+    mkdir -p "$(dirname "$STAGE0_LOG")" 2>/dev/null
+    printf '=== %s: %s\n' "$_label" "$*" >> "$STAGE0_LOG" 2>/dev/null
+    _rcf="$STAGE0_LOG.rc"
+    rm -f "$_rcf" 2>/dev/null
+    { "$@" 2>&1; echo $? > "$_rcf"; } | tee -a "$STAGE0_LOG"
+    _st=$(cat "$_rcf" 2>/dev/null)
+    _st=${_st:-1}
+    printf '=== %s exit status %s\n' "$_label" "$_st" >> "$STAGE0_LOG" 2>/dev/null
+    return "$_st"
+}
+
+# stage0_rescue_ssh
+# Start the dropbear rescue SSH server (key only, no password) with the
+# operator's key from the confirmed config, or the build default key, and print
+# how to reach it — so failure output can be copied from an SSH session rather
+# than retyped from a VM console. Best effort; never fails the rescue path.
+stage0_rescue_ssh() {
+    [ "${STAGE0_RESCUE_SSH:-1}" = 1 ] || return 0
+    command -v dropbear >/dev/null 2>&1 || return 0
+    _key=''
+    [ -r "$STAGE0_CONFIG" ] && _key=$(sed -n 's/.*"sshKey":"\([^"]*\)".*/\1/p' "$STAGE0_CONFIG" | head -n 1)
+    if [ -z "$_key" ] && [ -r "$STAGE0_DEFAULTS" ]; then
+        _key=$( . "$STAGE0_DEFAULTS"; printf '%s' "${DEFAULT_SSH_KEY:-}" )
+    fi
+    if [ -z "$_key" ]; then
+        printf 'stage0: no ssh key configured; rescue ssh not started\n' >&2
+        return 0
+    fi
+    # Two consoles (tty1, ttyS0) can land here; start dropbear only once.
+    if ! pidof dropbear >/dev/null 2>&1; then
+        (
+            . "$STAGE0_RESCUE_LIB" || exit 0
+            rescue_setup_ssh "$_key" >/dev/null 2>&1 || exit 0
+            _cmd=$(rescue_dropbear_command) || exit 0
+            eval "$_cmd" >/dev/null 2>&1 &
+        )
+        sleep 1
+    fi
+    _ips=$(ip -4 -o addr show scope global 2>/dev/null | awk '{sub("/.*","",$4); printf "%s ", $4}')
+    printf 'stage0: rescue ssh: ssh root@%s(key only); log: %s\n' "${_ips:-<no ip> }" "$STAGE0_LOG" >&2
 }
 
 # stage0_rescue
@@ -138,6 +188,7 @@ stage0_rescue() {
         return 0
     fi
     printf 'stage0: entering rescue shell (no disk write)\n' >&2
+    stage0_rescue_ssh
     "$STAGE0_RESCUE"
 }
 

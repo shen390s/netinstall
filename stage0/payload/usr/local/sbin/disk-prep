@@ -23,8 +23,18 @@
 #
 # On success it emits on stdout the commands to run, one per line:
 #
-#   bios:  yes | BOOTLOADER=grub setup-disk -m sys /dev/<dev>
-#   uefi:  yes | USE_EFI=1 BOOTLOADER=grub setup-disk -m sys /dev/<dev>
+#   bios:  yes | BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys /dev/<dev>
+#   uefi:  yes | USE_EFI=1 BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys /dev/<dev>
+#
+# BOOT_TIMEOUT=0 makes stage1's grub boot its (only) entry immediately, so the
+# unattended handoff doesn't stall at the "Alpine Linux" menu.
+#
+# KERNELOPTS pins stage1's console to the same VGA text + 115200n8 serial console
+# as stage0, two ways: (a) on seeing console=ttyS0, setup-disk emits
+# GRUB_TERMINAL_OUTPUT="console serial", keeping grub out of its graphical
+# gfxterm mode; (b) nomodeset stops the kernel's KMS drivers from switching the
+# VGA console to a framebuffer a few lines into boot. Without either, stage1's
+# VGA console renders as unreadable garbage.
 #
 # `yes` answers setup-disk's "Erase the above disk(s)?" confirmation (it reads
 # stdin; a closed pipe would default to "n" and abort). `BOOTLOADER=grub`
@@ -93,10 +103,10 @@ disk_prep_plan() {
     _real_dev="/dev/$_dev"
     case "$_firmware" in
         bios)
-            printf 'yes | BOOTLOADER=grub setup-disk -m sys %s\n' "$_real_dev"
+            printf 'yes | BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys %s\n' "$_real_dev"
             ;;
         uefi)
-            printf 'yes | USE_EFI=1 BOOTLOADER=grub setup-disk -m sys %s\n' "$_real_dev"
+            printf 'yes | USE_EFI=1 BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS="console=tty0 console=ttyS0,115200n8 nomodeset" setup-disk -m sys %s\n' "$_real_dev"
             ;;
         *)
             echo "disk-prep: unsupported firmware mode [$_firmware] (expected bios|uefi)" >&2
@@ -142,16 +152,84 @@ disk_prep_remount() {
     printf 'GRUB_DEFAULT=0\n' >> "$DISK_PREP_SYSROOT/etc/default/grub" 2>/dev/null || true
 }
 
+# disk_prep_dev <disk_id>
+# Print the kernel device name (sda, vda, nvme0n1, ...) for a by-id symlink or a
+# plain /dev/<name> path. Assumes disk_prep_plan already validated <disk_id>.
+disk_prep_dev() {
+    _l=$(readlink "$1" 2>/dev/null)
+    if [ -n "$_l" ]; then
+        printf '%s\n' "${_l##*/}"
+    else
+        case "$1" in
+            /dev/*) printf '%s\n' "${1#/dev/}" ;;
+            *) return 1 ;;
+        esac
+    fi
+}
+
+# disk_prep_wipe_plan <dev> [sysfs_block_dir]
+# Emit the commands that erase the old on-disk layout before setup-disk
+# repartitions it. setup-disk only rewrites the start of the disk, so without
+# this the backup GPT header (last sectors) and old filesystem signatures
+# survive: a BIOS install then leaves an MBR next to a stale GPT, and leftover
+# ext4/vfat/swap signatures are picked up by blkid. Pure; never executes.
+#
+#   1. first 1 MiB of every existing partition (ext4, vfat, swap and LVM
+#      signatures all live there) — done first, while the old partitions are
+#      still known to the kernel;
+#   2. first 1 MiB of the disk (MBR + primary GPT header and entries);
+#   3. last 1 MiB of the disk (backup GPT header and entries);
+#   4. re-read the (now empty) partition table.
+#
+# Busybox dd only, so it needs no extra package (stage0 has no wipefs).
+disk_prep_wipe_plan() {
+    _dev=${1:-}
+    _sys=${2:-${DISK_PREP_SYSFS:-/sys/class/block}}
+    [ -n "$_dev" ] || { echo "disk-prep: wipe: device required" >&2; return 1; }
+    _sz=$(cat "$_sys/$_dev/size" 2>/dev/null)
+    case "$_sz" in
+        ''|*[!0-9]*) echo "disk-prep: wipe: cannot read size of $_dev" >&2; return 1 ;;
+    esac
+    # 1 MiB = 2048 sectors of 512 bytes (sysfs size is always in 512-byte units).
+    [ "$_sz" -ge 4096 ] || { echo "disk-prep: wipe: $_dev is too small ($_sz sectors)" >&2; return 1; }
+
+    for _p in "$_sys/$_dev"/*; do
+        [ -f "$_p/partition" ] || continue
+        printf 'dd if=/dev/zero of=/dev/%s bs=512 count=2048 conv=notrunc,fsync 2>/dev/null\n' "${_p##*/}"
+    done
+    printf 'dd if=/dev/zero of=/dev/%s bs=512 count=2048 conv=notrunc,fsync 2>/dev/null\n' "$_dev"
+    printf 'dd if=/dev/zero of=/dev/%s bs=512 seek=%s count=2048 conv=notrunc,fsync 2>/dev/null\n' "$_dev" "$((_sz - 2048))"
+    printf 'blockdev --rereadpt /dev/%s 2>/dev/null || true\n' "$_dev"
+}
+
+# disk_prep_layout <firmware>
+# One-line description of the partition layout setup-disk creates.
+disk_prep_layout() {
+    case "$1" in
+        uefi) echo "GPT: 1 ESP (vfat, /boot/efi) + 2 swap + 3 root (ext4); grub x86_64-efi" ;;
+        bios) echo "MBR: 1 /boot (ext4, bootable) + 2 swap + 3 root (ext4); grub i386-pc in the MBR" ;;
+    esac
+}
+
 # disk_prep_run <disk_id> <firmware> [by_id_dir]
-# Plan, print, then execute — unless DRY_RUN=1, which prints only. After a real
-# run, re-mount the installed root so the next step (stage1-install) writes to
-# the disk rather than the unmounted sysroot directory.
+# Plan, print, then execute — unless DRY_RUN=1, which prints only. The wipe runs
+# only after disk_prep_plan's wrong-disk guard has passed. After a real run,
+# re-mount the installed root so the next step (stage1-install) writes to the
+# disk rather than the unmounted sysroot directory.
 disk_prep_run() {
     _plan=$(disk_prep_plan "$@") || return $?
+    _wdev=$(disk_prep_dev "$1") || return 1
+    _wipe=$(disk_prep_wipe_plan "$_wdev") || return $?
+    echo "disk-prep: /dev/$_wdev firmware=$2 -> $(disk_prep_layout "$2")"
+    echo "disk-prep: wiping old partition table and filesystem signatures on /dev/$_wdev"
+    printf '%s\n' "$_wipe"
     printf '%s\n' "$_plan"
     if [ "${DRY_RUN:-0}" = 1 ]; then
         return 0
     fi
+    printf '%s\n' "$_wipe" | sh -e || return $?
+    # Let mdev drop the device nodes of the erased partitions.
+    mdev -s 2>/dev/null || true
     printf '%s\n' "$_plan" | sh -e || return $?
     disk_prep_remount "$1"
 }

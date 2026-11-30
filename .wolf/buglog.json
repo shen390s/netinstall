@@ -1,4 +1,1262 @@
 {
   "version": 1,
-  "bugs": []
+  "bugs": [
+    {
+      "error_message": "Significant refactor of Dockerfile",
+      "file": "build/Dockerfile",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 8→10 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-001",
+      "timestamp": "2026-11-25T10:22:25.093Z",
+      "last_seen": "2026-11-25T10:22:25.093Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-qemu-boot.sh",
+      "file": "build/test-qemu-boot.sh",
+      "root_cause": "6 lines replaced/restructured",
+      "fix": "Rewrote 24→27 lines (6 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-002",
+      "timestamp": "2026-11-25T10:22:33.182Z",
+      "last_seen": "2026-11-25T10:22:33.182Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "menu_config_emit produced malformed JSON (unclosed os object)",
+      "file": "stage0/payload/usr/local/sbin/menu",
+      "root_cause": "The os object was never closed: the per-category extra fragment ({} or {imageName/lang} or {img}) was appended without a closing brace for the os object, so credentials/network/proxy keys were nested inside os. The substring-only validator did not catch the structural imbalance.",
+      "fix": "Append a closing } to _os_json after the extra fragment; add brace/bracket balance checks to menu_config_validate; add independent balance assertions to tests/unit/test-menu.sh.",
+      "tags": [
+        "json",
+        "menu",
+        "validation"
+      ],
+      "status": "resolved",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-003",
+      "timestamp": "2026-11-25T00:00:00.000Z",
+      "last_seen": "2026-11-25T00:00:00.000Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-adapter.sh",
+      "root_cause": "Had \"ubuntu 24.04-minimal --minimal\"",
+      "fix": "Changed to \"ubuntu 24.04 --minimal\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-004",
+      "timestamp": "2026-11-25T12:13:35.275Z",
+      "last_seen": "2026-11-25T12:13:35.275Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-buildassembly.sh",
+      "file": "tests/unit/test-buildassembly.sh",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 5→7 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-005",
+      "timestamp": "2026-11-25T17:33:42.581Z",
+      "last_seen": "2026-11-25T17:33:42.581Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of build.sh",
+      "file": "build/build.sh",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 7→9 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-006",
+      "timestamp": "2026-11-25T17:34:01.818Z",
+      "last_seen": "2026-11-25T17:34:01.818Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-proxypatch.sh",
+      "file": "tests/integration/test-proxypatch.sh",
+      "root_cause": "11 lines replaced/restructured",
+      "fix": "Rewrote 16→27 lines (11 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-007",
+      "timestamp": "2026-11-25T17:55:34.691Z",
+      "last_seen": "2026-11-25T17:55:34.691Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "Had 'setup-disk -m sys -B grub %s\\n'",
+      "fix": "Changed to 'BOOTLOADER=grub setup-disk -m sys %s\\n'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-008",
+      "timestamp": "2026-11-25T17:59:20.828Z",
+      "last_seen": "2026-11-25T17:59:20.828Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "Had 'USE_EFI=1 setup-disk -m sys -B grub %s\\n'",
+      "fix": "Changed to 'USE_EFI=1 BOOTLOADER=grub setup-disk -m sys %s\\n'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-009",
+      "timestamp": "2026-11-25T17:59:21.009Z",
+      "last_seen": "2026-11-25T17:59:21.009Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had \"-B grub\"",
+      "fix": "Changed to \"BOOTLOADER=grub\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-010",
+      "timestamp": "2026-11-25T17:59:39.199Z",
+      "last_seen": "2026-11-25T17:59:39.386Z",
+      "occurrences": 2,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had \"setup-disk -m sys -B grub /dev/sda\"",
+      "fix": "Changed to \"BOOTLOADER=grub setup-disk -m sys /dev/sda\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-011",
+      "timestamp": "2026-11-25T17:59:39.565Z",
+      "last_seen": "2026-11-25T17:59:39.565Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had \"BOOTLOADER=grub setup-disk -m sys /dev/sda\"",
+      "fix": "Changed to \"setup-disk -m sys /dev/sda\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-012",
+      "timestamp": "2026-11-25T18:01:00.913Z",
+      "last_seen": "2026-11-25T18:01:00.913Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of stage0.files",
+      "file": "stage0/features.d/stage0.files",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 5→7 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "files"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-013",
+      "timestamp": "2026-11-25T18:38:58.475Z",
+      "last_seen": "2026-11-25T18:38:58.475Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of menu.ipxe",
+      "file": "boot/menu.ipxe",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 5→6 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "ipxe"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-014",
+      "timestamp": "2026-11-26T02:59:35.098Z",
+      "last_seen": "2026-11-26T02:59:35.098Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-bootcfg.sh",
+      "root_cause": "Had \"menu.ipxe sets alpine_repo cmdline token\"",
+      "fix": "Changed to \"menu.ipxe sets a valid alpine_repo\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-015",
+      "timestamp": "2026-11-26T02:59:48.945Z",
+      "last_seen": "2026-11-26T02:59:48.945Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-bootcfg.sh",
+      "root_cause": "Had \"grub.cfg sets alpine_repo cmdline token\"",
+      "fix": "Changed to \"grub.cfg sets a valid alpine_repo\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-016",
+      "timestamp": "2026-11-26T02:59:49.120Z",
+      "last_seen": "2026-11-26T02:59:49.120Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "Had \"base stage0\"",
+      "fix": "Changed to \"base network stage0\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-017",
+      "timestamp": "2026-11-26T03:04:35.966Z",
+      "last_seen": "2026-11-26T03:04:35.966Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "Had \"mkinitfs uses -F with base + stage0\"",
+      "fix": "Changed to \"mkinitfs uses -F with base + network + stage0\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-018",
+      "timestamp": "2026-11-26T03:04:36.203Z",
+      "last_seen": "2026-11-26T03:04:36.203Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "build/build.sh",
+      "root_cause": "Had '%s'",
+      "fix": "Changed to ' --sort-weight 100 vmlinuz-lts --sort-weight 90 i",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-019",
+      "timestamp": "2026-11-26T03:52:10.101Z",
+      "last_seen": "2026-11-26T03:52:10.101Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/integration/test-isolayout.sh",
+      "root_cause": "Had \"$tmpdir/netinstall.iso\"",
+      "fix": "Changed to \"$tmpdir/dist/netinstall.iso\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-020",
+      "timestamp": "2026-11-26T03:59:54.810Z",
+      "last_seen": "2026-11-26T03:59:54.810Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "Had \"base network stage0\"",
+      "fix": "Changed to \"base network cdrom stage0\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-021",
+      "timestamp": "2026-11-26T04:07:22.216Z",
+      "last_seen": "2026-11-26T04:07:22.216Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "Had \"mkinitfs uses -F with base + network + stage0\"",
+      "fix": "Changed to \"mkinitfs uses -F with base + network + cdrom + st",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-022",
+      "timestamp": "2026-11-26T04:07:22.491Z",
+      "last_seen": "2026-11-26T04:07:22.491Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "Had \"base network cdrom stage0\"",
+      "fix": "Changed to \"base network cdrom ata nvme scsi usb virtio ext4 ",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-023",
+      "timestamp": "2026-11-26T04:22:12.646Z",
+      "last_seen": "2026-11-26T04:22:12.646Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong reference: modloop should be none",
+      "file": "boot/grub.cfg",
+      "root_cause": "Used \"modloop\" instead of \"none\"",
+      "fix": "Changed modloop → none",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "cfg"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-024",
+      "timestamp": "2026-11-26T04:22:12.867Z",
+      "last_seen": "2026-11-26T04:22:12.867Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "Had \"mkinitfs uses -F with base + network + cdrom + st",
+      "fix": "Changed to \"mkinitfs uses -F with base + network + cdrom + di",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-025",
+      "timestamp": "2026-11-26T04:22:13.266Z",
+      "last_seen": "2026-11-26T04:22:13.266Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of build-initramfs.sh",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "10 lines replaced/restructured",
+      "fix": "Rewrote 25→34 lines (10 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-026",
+      "timestamp": "2026-11-26T04:37:55.097Z",
+      "last_seen": "2026-11-26T04:37:55.097Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of build-initramfs.sh",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "6 lines replaced/restructured",
+      "fix": "Rewrote 6→7 lines (6 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-027",
+      "timestamp": "2026-11-26T04:38:08.523Z",
+      "last_seen": "2026-11-26T04:38:08.523Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-initramfs.sh",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "33 lines replaced/restructured",
+      "fix": "Rewrote 39→7 lines (33 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-028",
+      "timestamp": "2026-11-26T04:38:53.811Z",
+      "last_seen": "2026-11-26T04:38:53.811Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/build-initramfs.sh",
+      "root_cause": "Had 'exec /usr/local/sbin/stage0-main'",
+      "fix": "Changed to 'export TERM=vt100'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-029",
+      "timestamp": "2026-11-26T05:13:12.561Z",
+      "last_seen": "2026-11-26T05:13:12.561Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-initramfs.sh",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "5 lines replaced/restructured",
+      "fix": "Rewrote 5→13 lines (5 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-030",
+      "timestamp": "2026-11-26T07:09:44.975Z",
+      "last_seen": "2026-11-26T07:09:44.975Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-bootcfg.sh",
+      "root_cause": "Had \"menu.ipxe sets console=ttyS0\"",
+      "fix": "Changed to \"menu.ipxe sets console=tty0\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-031",
+      "timestamp": "2026-11-26T07:22:12.803Z",
+      "last_seen": "2026-11-26T07:22:12.803Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-bootcfg.sh",
+      "root_cause": "Had \"grub.cfg sets console=ttyS0\"",
+      "fix": "Changed to \"grub.cfg sets console=tty0\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-032",
+      "timestamp": "2026-11-26T07:22:13.040Z",
+      "last_seen": "2026-11-26T07:22:13.040Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/payload/usr/local/sbin/lib/disk.sh",
+      "root_cause": "Had \"${1:-/dev/stdin}\"",
+      "fix": "Changed to \"${1:-/proc/self/fd/0}\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-033",
+      "timestamp": "2026-11-26T07:40:56.501Z",
+      "last_seen": "2026-11-26T07:40:56.501Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong reference: continue should be _id",
+      "file": "stage0/payload/usr/local/sbin/menu",
+      "root_cause": "Used \"continue\" instead of \"_id\"",
+      "fix": "Changed continue → _id",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-034",
+      "timestamp": "2026-11-26T08:46:06.918Z",
+      "last_seen": "2026-11-26T08:46:06.918Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of disk-prep",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "4 lines replaced/restructured",
+      "fix": "Rewrote 22→38 lines (4 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-035",
+      "timestamp": "2026-11-26T08:46:07.142Z",
+      "last_seen": "2026-11-26T08:46:07.142Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of disk.sh",
+      "file": "stage0/payload/usr/local/sbin/lib/disk.sh",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 6→13 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-036",
+      "timestamp": "2026-11-26T09:21:31.896Z",
+      "last_seen": "2026-11-26T09:21:31.896Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/payload/usr/local/sbin/lib/disk.sh",
+      "root_cause": "Had ')\n    [ -n \"",
+      "fix": "Changed to ')\n    type=$(printf '",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-037",
+      "timestamp": "2026-11-26T09:33:46.417Z",
+      "last_seen": "2026-11-26T09:33:46.417Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong return value",
+      "file": "stage0/payload/usr/local/sbin/menu",
+      "root_cause": "Was returning: 1; }",
+      "fix": "Now returns: 1",
+      "tags": [
+        "auto-detected",
+        "return-value",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-038",
+      "timestamp": "2026-11-26T09:41:49.127Z",
+      "last_seen": "2026-11-26T09:41:49.127Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong reference: vt100 should be linux",
+      "file": "stage0/payload/etc/local.d/stage0.start",
+      "root_cause": "Used \"vt100\" instead of \"linux\"",
+      "fix": "Changed vt100 → linux",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "start"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-039",
+      "timestamp": "2026-11-26T10:18:44.774Z",
+      "last_seen": "2026-11-26T10:18:44.774Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of stage0.start",
+      "file": "stage0/payload/etc/local.d/stage0.start",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 9→15 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "start"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-040",
+      "timestamp": "2026-11-26T10:18:45.040Z",
+      "last_seen": "2026-11-26T10:18:45.040Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "Had \"hook sets TERM for the dialog menu\"",
+      "fix": "Changed to \"hook defaults TERM to linux\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-041",
+      "timestamp": "2026-11-26T10:19:40.917Z",
+      "last_seen": "2026-11-26T10:19:40.917Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-config.py",
+      "root_cause": "Had \"model\"",
+      "fix": "Changed to \"size\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "py"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-042",
+      "timestamp": "2026-11-26T11:08:17.357Z",
+      "last_seen": "2026-11-26T11:08:17.357Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-menu.sh",
+      "file": "tests/unit/test-menu.sh",
+      "root_cause": "4 lines replaced/restructured",
+      "fix": "Rewrote 11→27 lines (4 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-043",
+      "timestamp": "2026-11-26T11:09:23.589Z",
+      "last_seen": "2026-11-26T11:09:23.589Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-diskprep.sh",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 9→5 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-044",
+      "timestamp": "2026-11-26T13:29:51.923Z",
+      "last_seen": "2026-11-26T13:29:51.923Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-diskprep.sh",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 6→4 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-045",
+      "timestamp": "2026-11-26T13:29:52.173Z",
+      "last_seen": "2026-11-26T13:29:52.173Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of stage0-main",
+      "file": "stage0/payload/usr/local/sbin/stage0-main",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 9→13 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-046",
+      "timestamp": "2026-11-27T03:12:09.455Z",
+      "last_seen": "2026-11-27T03:12:09.455Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-stage0main.sh",
+      "root_cause": "Had \"dry-run ends with reboot\"",
+      "fix": "Changed to \"dry-run ends with forced reboot\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-047",
+      "timestamp": "2026-11-27T03:12:48.223Z",
+      "last_seen": "2026-11-27T03:12:48.223Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had 'BOOTLOADER=grub setup-disk -m sys /dev/sda'",
+      "fix": "Changed to 'yes | BOOTLOADER=grub setup-disk -m sys /dev/sda'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-048",
+      "timestamp": "2026-11-27T03:28:32.804Z",
+      "last_seen": "2026-11-27T03:28:32.804Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-stage1install.sh",
+      "root_cause": "Had \"chroot $sysroot /sbin/rc-update add local default",
+      "fix": "Changed to \"ln -s /etc/init.d/local $sysroot/etc/runlevels/de",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-049",
+      "timestamp": "2026-11-27T03:41:30.024Z",
+      "last_seen": "2026-11-27T03:41:30.024Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of disk-prep",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 14→45 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-050",
+      "timestamp": "2026-11-27T04:44:10.437Z",
+      "last_seen": "2026-11-27T04:44:10.437Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "stage0/payload/usr/local/sbin/stage1-install",
+      "root_cause": "Had \"$STAGE1_INSTALL_ROOT/usr/local/sbin/lib/proxy.sh\"",
+      "fix": "Changed to \"$STAGE1_INSTALL_PROXY_LIB\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-051",
+      "timestamp": "2026-11-27T04:54:31.401Z",
+      "last_seen": "2026-11-27T04:54:31.401Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong reference: read should be reach",
+      "file": "stage1/etc/local.d/stage1.start",
+      "root_cause": "Used \"read\" instead of \"reach\"",
+      "fix": "Changed read → reach",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "start"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-052",
+      "timestamp": "2026-11-27T08:43:38.224Z",
+      "last_seen": "2026-11-27T08:43:38.224Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of stage1.start",
+      "file": "stage1/etc/local.d/stage1.start",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 5→7 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "start"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-053",
+      "timestamp": "2026-11-27T09:07:41.146Z",
+      "last_seen": "2026-11-27T09:07:41.146Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-diskprep.sh",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 4→6 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-054",
+      "timestamp": "2026-11-27T09:55:35.138Z",
+      "last_seen": "2026-11-27T09:55:35.138Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of build.sh",
+      "file": "build/build.sh",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 10→11 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-055",
+      "timestamp": "2026-11-28T08:23:25.540Z",
+      "last_seen": "2026-11-28T08:23:25.540Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of menu",
+      "file": "stage0/payload/usr/local/sbin/menu",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 8→13 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-056",
+      "timestamp": "2026-11-28T08:23:39.627Z",
+      "last_seen": "2026-11-28T08:23:39.627Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of menu",
+      "file": "stage0/payload/usr/local/sbin/menu",
+      "root_cause": "4 lines replaced/restructured",
+      "fix": "Rewrote 7→12 lines (4 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-057",
+      "timestamp": "2026-11-28T08:23:40.371Z",
+      "last_seen": "2026-11-28T08:23:40.371Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-buildassembly.sh",
+      "file": "tests/unit/test-buildassembly.sh",
+      "root_cause": "4 lines replaced/restructured",
+      "fix": "Rewrote 31→55 lines (4 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-058",
+      "timestamp": "2026-11-28T08:23:58.574Z",
+      "last_seen": "2026-11-28T08:23:58.574Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "Had ` for menu/disk-prep/rescue/stage0-main/stage1-ins",
+      "fix": "Changed to ` for stage0-main/stage0-login/menu/disk-prep/stag",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-059",
+      "timestamp": "2026-11-28T08:45:29.912Z",
+      "last_seen": "2026-11-28T08:45:29.912Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-initramfs.sh",
+      "file": "tests/unit/test-initramfs.sh",
+      "root_cause": "16 lines replaced/restructured",
+      "fix": "Rewrote 19→30 lines (16 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-060",
+      "timestamp": "2026-11-28T08:45:30.549Z",
+      "last_seen": "2026-11-28T08:45:30.549Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Wrong reference: menu should be stage0",
+      "file": "tests/e2e/test-netboot.sh",
+      "root_cause": "Used \"menu\" instead of \"stage0\"",
+      "fix": "Changed menu → stage0",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-061",
+      "timestamp": "2026-11-28T08:46:13.914Z",
+      "last_seen": "2026-11-28T08:46:13.914Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of test-netboot.sh",
+      "file": "tests/e2e/test-netboot.sh",
+      "root_cause": "5 lines replaced/restructured",
+      "fix": "Rewrote 9→11 lines (5 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-062",
+      "timestamp": "2026-11-28T08:46:14.272Z",
+      "last_seen": "2026-11-28T08:46:14.272Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of disk-prep",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 4→10 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-063",
+      "timestamp": "2026-11-28T10:49:45.686Z",
+      "last_seen": "2026-11-28T10:49:45.686Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Significant refactor of disk-prep",
+      "file": "stage0/payload/usr/local/sbin/disk-prep",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 8→8 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "unknown"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-064",
+      "timestamp": "2026-11-28T10:49:45.897Z",
+      "last_seen": "2026-11-28T10:49:45.897Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had 'yes | BOOTLOADER=grub setup-disk -m sys /dev/sda'",
+      "fix": "Changed to 'yes | BOOTLOADER=grub KERNELOPTS=\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-065",
+      "timestamp": "2026-11-28T10:49:51.525Z",
+      "last_seen": "2026-11-28T10:49:51.525Z",
+      "occurrences": 1,
+      "related_bugs": []
+    },
+    {
+      "error_message": "Incorrect value in code",
+      "file": "tests/unit/test-diskprep.sh",
+      "root_cause": "Had 'yes | BOOTLOADER=grub KERNELOPTS=\"",
+      "fix": "Changed to 'yes | BOOTLOADER=grub BOOT_TIMEOUT=0 KERNELOPTS=\"",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "sh"
+      ],
+      "status": "candidate",
+      "observed_worktree": "/home/rshen/projects/netinstall/master",
+      "id": "bug-066",
+      "timestamp": "2026-11-28T15:06:44.858Z",
+      "last_seen": "2026-11-28T15:06:44.858Z",
+      "occurrences": 1,
+      "related_bugs": []
+    }
+  ],
+  "applied_observations": {
+    "147d10c9-3797-4150-8670-53be4084361a": true,
+    "a71fc0e4-126d-4f64-a723-9455b57280ac": true,
+    "7e2be284-4e33-481d-af73-69984b601eea": true,
+    "fc7e9e6f-71db-49d0-b590-84a48b7b381f": true,
+    "010e3b35-f4d9-4c10-8386-72be74fe7d65": true,
+    "1d06097e-9fa1-4d5d-a8cc-d6d891eefa2b": true,
+    "5c78b108-8064-4c4a-82cf-d045be236bbd": true,
+    "8ed229f2-4b0f-4909-96ba-049c473453c9": true,
+    "c0726ae3-8085-4592-a0b9-f96909a17712": true,
+    "4cf8fd43-3752-4c3d-b321-6850cf800899": true,
+    "81da4123-e92a-4a0b-98b7-3eebe753e54b": true,
+    "333c7d41-7d99-4c4a-aac4-1a7ae7c2aac2": true,
+    "e843ce51-847c-47e7-920f-e95d27d240a0": true,
+    "7a1e9e36-8771-4a9a-b6a6-1eba09cce361": true,
+    "593a84b8-a438-4186-93be-4dfc93dc7c60": true,
+    "48844262-4e98-4794-bf46-4482563f69a9": true,
+    "9e8083aa-7812-40bc-a38f-803cd64c035c": true,
+    "78653dc8-ae5e-4e6b-aa79-0421ea151735": true,
+    "abc3c547-1ec9-4e51-a004-a7a690396750": true,
+    "b0dd473a-6e1f-4046-b185-14f8fa0a8eaa": true,
+    "d8e420f0-30fc-47db-804c-76595b0557fe": true,
+    "18b76286-91f6-40fe-90a7-6920687ac758": true,
+    "9c9e2d45-ef26-410a-af2e-eff784322e46": true,
+    "9e5336e6-9ee6-464a-90ce-da7654342794": true,
+    "9fe76997-00bd-4818-8a27-a4c598c710d7": true,
+    "d3e612d8-ab59-4233-a7c8-33df81b0f96b": true,
+    "83f8b950-d457-47f8-90cb-ef8135cf8907": true,
+    "81adfce3-d14a-442f-a8a4-078e069ebae2": true,
+    "bc90ca4e-43b0-49ca-bdb0-3534e937677b": true,
+    "37c54fa5-e470-4040-89e9-f3739fb6c292": true,
+    "048ad4a3-04a1-4c0c-b2f7-acafec30de3b": true,
+    "09729145-b46d-4fde-9be3-14053684dcb3": true,
+    "c593b410-6b56-4d97-bd60-55b242d8053b": true,
+    "4e35dc0c-4a3b-4832-93c1-2f971d4d2856": true,
+    "29585a4d-2d50-4cd9-95af-6f918cb67c66": true,
+    "6842e723-818a-4955-af99-aecc145fc3fa": true,
+    "ea877dd7-1b39-46fc-aa8f-3c216a03ceea": true,
+    "cdeaa37b-b471-41a1-8aa8-f6515101776f": true,
+    "6827d789-4a22-4952-ac48-3da73d2a9a50": true,
+    "5be7c188-e5a7-425f-b3b3-88a13286d9c7": true,
+    "b62a81ae-c50a-4a3e-8ca3-9e2e4d00624c": true,
+    "3129b221-02d0-47dd-a2f7-3d956434f538": true,
+    "27515d42-d3da-4818-89a9-cde353bb004b": true,
+    "83757f73-119a-4bec-bbae-be3c26e45311": true,
+    "05c9740f-1dde-4f47-b656-1bef4fc55648": true,
+    "b04cc51d-6826-46b8-a870-2f8ce7ddffce": true,
+    "325f8ac2-d317-48b6-8c4c-fe32a749bcd7": true,
+    "d35ad21a-21fc-4aa0-b7cf-454af8180ef5": true,
+    "f172c1c0-ab04-4607-9dbc-5f3a3562e03c": true,
+    "e33b27cd-47cb-4ae2-83db-75403a3313a9": true,
+    "73544be0-f54f-414f-813b-538868ca92a6": true,
+    "e11a7473-c437-4791-b34f-2e86a85e194b": true,
+    "a6832dda-4845-412a-8d81-3a7879e2a1dd": true,
+    "ddc97308-3339-4105-b7a0-7fe1c286f35d": true,
+    "8f4248e3-db49-4fd7-954a-911bb17e11c1": true,
+    "10a1ee7e-5abe-44b2-83c4-5b717960f9f6": true,
+    "0b215331-792a-4bd3-80bd-289004542fa2": true,
+    "07f8414a-2b79-4833-bb17-1a05014ef72c": true,
+    "c82ebfd3-649f-42da-ad81-7e16b7e6a488": true,
+    "42c80bbc-0dc7-49c1-bd96-49a0affcbdda": true,
+    "8143e712-48ca-40da-991e-22e2e551c3af": true,
+    "ff3ba576-5573-4fd9-80d6-421d29679177": true,
+    "635c54cb-be6b-4ac3-a176-530e27c996d7": true,
+    "751d335a-f59d-4489-937d-10c0b93074b9": true,
+    "86b84262-392f-4aee-a03c-134dd43b499f": true,
+    "32bd578b-3d77-4511-b558-2f894d46e202": true
+  },
+  "next_id": 67
 }

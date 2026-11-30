@@ -93,6 +93,7 @@ cp $STAGE1_INSTALL_ROOT/stage1/etc/profile.d/99-proxy.sh $sysroot/etc/profile.d/
 cp $STAGE1_INSTALL_ROOT/stage1/etc/local.d/stage1.start $sysroot/etc/local.d/stage1.start
 chmod +x $sysroot/etc/local.d/stage1.start
 rm -f $sysroot/etc/local.d/stage0.start
+cp $STAGE1_INSTALL_ROOT/stage1/etc/inittab $sysroot/etc/inittab
 ln -sf /etc/init.d/local $sysroot/etc/runlevels/default/local
 EOF
 )
@@ -120,6 +121,8 @@ EOF
         "$sysroot/etc/profile.d/99-proxy.sh" "$plan"
     assert_contains "firstboot -> etc/local.d" \
         "$sysroot/etc/local.d/stage1.start" "$plan"
+    assert_contains "inittab -> etc/inittab" \
+        "$sysroot/etc/inittab" "$plan"
 
     # (2) proxy-env.patch applied to the injected reinstall.sh + local enabled.
     assert_contains "plan applies proxy-env.patch" \
@@ -229,6 +232,9 @@ EOF
     [ -x "$sysroot/etc/local.d/stage1.start" ] \
         && pass "wrapper made stage1.start executable" \
         || fail "wrapper made stage1.start executable" "not executable"
+    [ -f "$sysroot/etc/inittab" ] \
+        && pass "wrapper copied inittab" \
+        || fail "wrapper copied inittab" "missing $sysroot/etc/inittab"
 
     assert_contains "wrapper invoked patch against the injected reinstall.sh" \
         "patch -p2 -i" "$(cat "$fakelog")"

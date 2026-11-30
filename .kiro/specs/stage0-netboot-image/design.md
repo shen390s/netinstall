@@ -118,7 +118,7 @@ netinstall/
 │   └── build.sh                 # Assemble netboot/, iso/, usb/ from stage0 payload + kernel + modloop
 ├── stage0/
 │   ├── payload/
-│   │   ├── etc/local.d/stage0.start       # OpenRC boot entry: exec stage0-main
+│   │   ├── etc/inittab                      # boot trigger: getty -n -l autologin → stage0-login
 │   │   ├── etc/netinstall/config.schema.json  # DeploymentConfig JSON Schema
 │   │   ├── etc/netinstall/os-catalog.json     # OS/version → reinstall argv mapping
 │   │   └── usr/local/sbin/
@@ -238,7 +238,7 @@ Key decisions beyond the diagram:
 - After stage1 install, reboot into the disk (and take no further operator input).
 
 **Dependencies**
-- Inbound: `local.d/stage0.start` — boot trigger (P0)
+- Inbound: `inittab` getty autologin → `stage0-login` → stage0-main — boot trigger (P0)
 - Outbound: Menu, Disk Provisioner, Stage1 Installer, Proxy Network Propagator — orchestration (P0)
 
 **Contracts**: State [x]

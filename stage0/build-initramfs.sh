@@ -48,6 +48,7 @@ build_initramfs_install_map() {
     _s="$REPO_ROOT/stage1"
     cat <<EOF
 $_p/usr/local/sbin/stage0-main /usr/local/sbin/stage0-main
+$_p/usr/local/sbin/stage0-login /usr/local/sbin/stage0-login
 $_p/usr/local/sbin/menu /usr/local/sbin/menu
 $_p/usr/local/sbin/disk-prep /usr/local/sbin/disk-prep
 $_p/usr/local/sbin/stage1-install /usr/local/sbin/stage1-install
@@ -59,11 +60,12 @@ $_p/usr/local/sbin/lib/proxy.sh /usr/local/sbin/lib/proxy.sh
 $_p/etc/netinstall/config.schema.json /etc/netinstall/config.schema.json
 $_p/etc/netinstall/os-catalog.json /etc/netinstall/os-catalog.json
 $_p/etc/netinstall/defaults.conf /etc/netinstall/defaults.conf
-$_p/etc/local.d/stage0.start /etc/local.d/stage0.start
+$_p/etc/inittab /etc/inittab
 $_b/reinstall.sh /reinstall/reinstall.sh
 $_b/trans.sh /reinstall/trans.sh
 $_b/initrd-network.sh /reinstall/initrd-network.sh
 $_b/patches/proxy-env.patch /reinstall/patches/proxy-env.patch
+$_s/etc/inittab /stage1/etc/inittab
 $_s/etc/profile.d/99-proxy.sh /stage1/etc/profile.d/99-proxy.sh
 $_s/etc/local.d/stage1.start /stage1/etc/local.d/stage1.start
 EOF
@@ -121,17 +123,10 @@ EOF
 
     # Normalize +x on every command-invoked script (menu/disk-prep/rescue are
     # committed 0644; the others are +x but normalized for idempotency).
-    for _exe in stage0-main menu disk-prep stage1-install reinstall-adapter rescue; do
+    for _exe in stage0-main stage0-login menu disk-prep stage1-install reinstall-adapter rescue; do
         printf 'chmod +x %s/usr/local/sbin/%s\n' "$_stage" "$_exe"
     done
-    printf 'chmod +x %s/etc/local.d/stage0.start\n' "$_stage"
     printf 'chmod +x %s/stage1/etc/local.d/stage1.start\n' "$_stage"
-
-    # Enable the OpenRC `local` service (runs /etc/local.d/*.start) at the default
-    # runlevel. initramfs-init skips its default service list when an apkovl is
-    # present, so the apkovl must enable it itself.
-    printf 'mkdir -p %s/etc/runlevels/default\n' "$_stage"
-    printf 'ln -s /etc/init.d/local %s/etc/runlevels/default/local\n' "$_stage"
 
     # Package the staged payload as an apkovl for initramfs-init to extract into
     # the live root before switch_root.

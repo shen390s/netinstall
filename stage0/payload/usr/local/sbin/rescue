@@ -23,7 +23,6 @@
 # dropbear flags (verified against upstream src/svr-runopts.c):
 #   -p PORT     listen port
 #   -s          disable password logins (NO password auth)
-#   -D DIR      directory containing the `authorized_keys` file
 #   -r KEYFILE  host key (repeatable)
 #   -R          create host keys as required
 #   -F          don't fork into background
@@ -120,17 +119,18 @@ rescue_write_authorized_keys() {
     chmod 600 "$_dir/authorized_keys" 2>/dev/null || return 1
 }
 
-# rescue_dropbear_command [port] [ssh_dir] [authkeys_dir]
+# rescue_dropbear_command [port] [ssh_dir]
 # Emit the dropbear invocation for a key-based rescue shell: password auth is
-# disabled (-s), the authorized key comes from the authorized_keys directory
-# (-D), and host keys are referenced (-r) and created as required (-R). Pure
-# command generator.
+# disabled (-s) and host keys are referenced (-r) and created as required (-R).
+# The authorized key is read from root's ~/.ssh/authorized_keys (written by
+# rescue_setup_ssh with the default RESCUE_AUTHKEYS_DIR=/root/.ssh). Alpine's
+# dropbear has no -D option: passing it prints usage and exits. Pure command
+# generator.
 rescue_dropbear_command() {
     _port=${1:-${RESCUE_SSH_PORT}}
     _ssh_dir=${2:-${RESCUE_SSH_DIR}}
-    _authkeys_dir=${3:-${RESCUE_AUTHKEYS_DIR}}
-    printf '%s -F -E -R -s -p %s -r %s/dropbear_ed25519_host_key -r %s/dropbear_rsa_host_key -D %s\n' \
-        "$RESCUE_DROPBEAR" "$_port" "$_ssh_dir" "$_ssh_dir" "$_authkeys_dir"
+    printf '%s -F -E -R -s -p %s -r %s/dropbear_ed25519_host_key -r %s/dropbear_rsa_host_key\n' \
+        "$RESCUE_DROPBEAR" "$_port" "$_ssh_dir" "$_ssh_dir"
 }
 
 # rescue_setup_ssh <ssh_pubkey> [ssh_dir] [authkeys_dir]
