@@ -124,6 +124,38 @@ assert_contains "plan sorts kernel to low LBA" "--sort-weight 100 vmlinuz-lts" "
 assert_contains "plan sorts initramfs to low LBA" "--sort-weight 90 initramfs-stage0" "$plan"
 
 # ---------------------------------------------------------------------------
+# ALPINE_MIRROR: boot configs are rewritten (not copied) to the mirror.
+# ---------------------------------------------------------------------------
+assert_contains "no mirror: grub.cfg copied verbatim" "cp '$REPO_ROOT/boot/grub.cfg' '$OUT_DIR/iso/boot/grub/grub.cfg'" "$plan"
+plan_m=$(ALPINE_MIRROR=http://mirror.example.cn/alpine/ build_assemble_plan 2>/dev/null); st=$?
+assert_return_ok "mirror plan returns 0" "$st"
+assert_not_contains "mirror plan does not copy grub.cfg verbatim" "cp '$REPO_ROOT/boot/grub.cfg'" "$plan_m"
+assert_not_contains "mirror plan does not copy menu.ipxe verbatim" "cp '$REPO_ROOT/boot/menu.ipxe'" "$plan_m"
+# Run the generated rewrite lines on the real boot configs.
+mkdir -p "$OUT_DIR/iso/boot/grub" "$OUT_DIR/netboot"
+printf '%s\n' "$plan_m" | grep "^sed 's#alpine_repo=" | sh
+for f in "$OUT_DIR/iso/boot/grub/grub.cfg" "$OUT_DIR/netboot/menu.ipxe"; do
+    out=$(cat "$f" 2>/dev/null)
+    assert_contains "mirror applied in ${f##*/}" "alpine_repo=http://mirror.example.cn/alpine/v3.21/main " "$out"
+    assert_not_contains "no dl-cdn alpine_repo left in ${f##*/}" "alpine_repo=https://dl-cdn" "$out"
+done
+for bad in 'ftp://x/alpine' 'http://x/a b' 'http://x/#y' "http://x/'y"; do
+    out=$(ALPINE_MIRROR=$bad build_assemble_plan 2>/dev/null); st=$?
+    assert_return_fail "invalid mirror [$bad] rejected" "$st"
+    assert_eq "invalid mirror [$bad] emits no plan" "" "$out"
+done
+
+# ---------------------------------------------------------------------------
+# SEED_CONFIG (test only) is forwarded to the initramfs builder.
+# ---------------------------------------------------------------------------
+assert_not_contains "no seed by default" "SEED_FILE=" "$plan"
+printf '{}\n' > "$tmpdir/seed.json"
+plan_s=$(SEED_CONFIG="$tmpdir/seed.json" build_assemble_plan 2>/dev/null)
+assert_contains "seed forwarded to the builder" "SEED_FILE='$tmpdir/seed.json'" "$plan_s"
+out=$(SEED_CONFIG="$tmpdir/missing.json" build_assemble_plan 2>/dev/null); st=$?
+assert_return_fail "unreadable seed rejected" "$st"
+
+# ---------------------------------------------------------------------------
 # (4) fail closed on a missing input
 # ---------------------------------------------------------------------------
 saved_modloop=$MODLOOP

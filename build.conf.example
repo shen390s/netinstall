@@ -39,3 +39,11 @@ DEFAULT_PROXY_HTTPS=''
 DEFAULT_PROXY_ALL=''
 DEFAULT_PROXY_NO=''
 DEFAULT_PROXY_GITHUB=''
+
+
+# --- Package mirror (build setting, not a menu prompt) ------------------------
+# Alpine mirror base URL used by stage0 at boot (alpine_repo=) and, through the
+# apk repositories file that setup-disk copies, by stage1's package install.
+# Empty keeps https://dl-cdn.alpinelinux.org/alpine. Set a nearby mirror when
+# the CDN is slow from your network, e.g. http://mirror.nju.edu.cn/alpine
+ALPINE_MIRROR=''

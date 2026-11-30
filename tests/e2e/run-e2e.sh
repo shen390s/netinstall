@@ -28,9 +28,10 @@
 # or via the bundled wrapper: sh tests/e2e/run-in-container.sh
 #
 # KNOWN RESIDUAL GAPS (documented honestly, not faked):
-#   1. The full "final OS boots via reinstall" (req 9.1) is NOT exercised: it
-#      downloads and installs a real distro and is too slow for CI. Tests assert
-#      the boot -> menu -> disk-prep -> stage1 -> firstboot handoff only.
+#   1. The full "final OS boots via reinstall" (req 9.1) is covered only by the
+#      OPT-IN test-fullchain.sh (E2E_FULL_CHAIN=1; needs KVM + network, 10-60
+#      min per firmware). It SKIPs by default, so a plain run does not exercise
+#      it.
 #   2. A full QEMU boot to the stage0 dialog menu requires (a) a reachable Alpine
 #      apk repository so initramfs-init can `apk add alpine-base` before
 #      switch_root, (b) a modloop module bundle, and (c) a ncurses terminfo

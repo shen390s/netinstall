@@ -26,6 +26,9 @@
 #   MKINITFS_OUT          initramfs output path (default /boot/initramfs-stage0)
 #   KERNEL_VERSION        kernel version (default: first /lib/modules entry;
 #                         set this in a container, where uname -r is the HOST)
+#   DEFAULTS_FILE         optional generated defaults.conf (from build.sh)
+#   SEED_FILE             TEST ONLY: DeploymentConfig baked in as
+#                         /etc/netinstall/seed.json (unattended install)
 #   DRY_RUN=1             emit the plan, do not install or run mkinitfs
 #
 # All POSIX sh (busybox ash compatible); no bashisms.
@@ -95,6 +98,16 @@ EOF
         printf 'build-initramfs: missing payload source(s):\n%b' "$_missing" >&2
         return 1
     fi
+    # Optional overrides must be readable too (checked before any output so the
+    # plan stays fail-closed).
+    if [ -n "${DEFAULTS_FILE:-}" ] && [ ! -r "$DEFAULTS_FILE" ]; then
+        printf 'build-initramfs: DEFAULTS_FILE not readable: %s\n' "$DEFAULTS_FILE" >&2
+        return 1
+    fi
+    if [ -n "${SEED_FILE:-}" ] && [ ! -r "$SEED_FILE" ]; then
+        printf 'build-initramfs: SEED_FILE not readable: %s\n' "$SEED_FILE" >&2
+        return 1
+    fi
 
     # Stage the payload into a temp dir (paths relative to the apkovl root, so
     # the tar entries have no leading slash — what initramfs-init's unpack_apkovl
@@ -114,11 +127,14 @@ EOF
 
     # Override the baked defaults with a build-generated file when provided.
     if [ -n "${DEFAULTS_FILE:-}" ]; then
-        [ -r "$DEFAULTS_FILE" ] || {
-            printf 'build-initramfs: DEFAULTS_FILE not readable: %s\n' "$DEFAULTS_FILE" >&2
-            return 1
-        }
         printf 'cp %s %s/etc/netinstall/defaults.conf\n' "$DEFAULTS_FILE" "$_stage"
+    fi
+
+    # TEST ONLY: bake a DeploymentConfig in as seed.json; stage0-main then runs
+    # disk-prep + stage1-install from it without the menu (see build.sh
+    # SEED_CONFIG). Absent from every normal build.
+    if [ -n "${SEED_FILE:-}" ]; then
+        printf 'cp %s %s/etc/netinstall/seed.json\n' "$SEED_FILE" "$_stage"
     fi
 
     # Normalize +x on every command-invoked script (menu/disk-prep/rescue are

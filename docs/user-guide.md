@@ -74,6 +74,10 @@ You can pre-fill several stage0 menu prompts at build time so operators don't ha
 
 `build.sh` bakes these into the stage0 image as `/etc/netinstall/defaults.conf`, and the menu sources that file to pre-fill the prompts. Any field left empty still has to be filled in (or skipped) by the operator. `DEFAULT_PASSWORD` and the proxy values are stored in plaintext inside the image, so treat `build.conf` as a secret.
 
+### Package mirror
+
+`ALPINE_MIRROR` (in `build.conf`, or as an environment variable to `build.sh`) sets the Alpine mirror the image installs packages from, for example `ALPINE_MIRROR=http://mirror.nju.edu.cn/alpine`. It replaces the `https://dl-cdn.alpinelinux.org/alpine` base of the `alpine_repo=` boot argument in both the ISO's `grub.cfg` and the netboot `menu.ipxe`. Stage0 writes its `/etc/apk/repositories` from that argument and `setup-disk` copies it into stage1, so the same mirror serves both stage0's boot-time packages and stage1's install. Empty keeps the default CDN. Use it when the CDN is slow from your network: `setup-disk` downloads the stage1 kernel and packages, and a slow mirror is the most common reason stage0 appears to hang at "Installing system".
+
 ## The stage0 menu
 
 Once the stage0 image finishes loading, it presents a `dialog` text menu over the console/serial. All choices are collected before anything is written, and nothing is written until the final confirmation.

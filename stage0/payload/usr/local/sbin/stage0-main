@@ -55,6 +55,11 @@ STAGE0_LOG=${STAGE0_LOG:-/var/log/netinstall/stage0.log}
 STAGE0_DEFAULTS=${STAGE0_DEFAULTS:-/etc/netinstall/defaults.conf}
 STAGE0_RESCUE_LIB=${STAGE0_RESCUE_LIB:-/usr/local/sbin/rescue}
 STAGE0_RESCUE_SSH=${STAGE0_RESCUE_SSH:-1}
+# TEST ONLY: a DeploymentConfig baked in by `build.sh SEED_CONFIG=...`. When
+# present, it replaces the menu (and its wipe confirmation) — unattended.
+STAGE0_SEED=${STAGE0_SEED:-/etc/netinstall/seed.json}
+STAGE0_SEED_LOCK=${STAGE0_SEED_LOCK:-/run/netinstall-seed.lock}
+STAGE0_FOLLOW=${STAGE0_FOLLOW:-tail -f}
 
 # ---------------------------------------------------------------------------
 # Step 1: firmware detection
@@ -206,11 +211,47 @@ stage0_reboot() {
     "$STAGE0_REBOOT" -f
 }
 
+# stage0_seed_claim
+# TEST ONLY. Every console's getty starts its own stage0-main, so the first one
+# to take STAGE0_SEED_LOCK runs the seeded install; the others only follow
+# STAGE0_LOG (no network bring-up, no disk access). Returns 0 when this console
+# owns the install, 2 when it followed another console's.
+stage0_seed_claim() {
+    mkdir "$STAGE0_SEED_LOCK" 2>/dev/null && return 0
+    printf 'stage0: seeded install already running on another console; following %s\n' "$STAGE0_LOG" >&2
+    mkdir -p "$(dirname "$STAGE0_LOG")" 2>/dev/null
+    : >> "$STAGE0_LOG" 2>/dev/null
+    $STAGE0_FOLLOW "$STAGE0_LOG"
+    return 2
+}
+
+# stage0_seed_config
+# TEST ONLY. Validate the baked-in seed (with the menu's own validator) and
+# install it as the confirmed DeploymentConfig. Returns 0 on success, 1 when the
+# seed is invalid.
+stage0_seed_config() {
+    _seed=$(cat "$STAGE0_SEED" 2>/dev/null)
+    # Reuse the menu's validator (MENU_TEST_MODE=1 sources it without running).
+    if ! ( MENU_TEST_MODE=1; . "$STAGE0_MENU" >/dev/null 2>&1; menu_config_validate "$_seed" ); then
+        printf 'stage0: seed config %s is invalid; entering rescue\n' "$STAGE0_SEED" >&2
+        return 1
+    fi
+    printf 'stage0: TEST IMAGE: using seed config %s (no menu, no wipe prompt)\n' "$STAGE0_SEED" >&2
+    mkdir -p "$(dirname "$STAGE0_CONFIG")" 2>/dev/null
+    printf '%s\n' "$_seed" > "$STAGE0_CONFIG" || return 1
+    return 0
+}
+
 # ---------------------------------------------------------------------------
 # Core: the orchestrated flow
 # ---------------------------------------------------------------------------
 
 stage0_main() {
+    # 0) TEST-ONLY seeded image: only one console runs the install.
+    if [ -r "$STAGE0_SEED" ] && [ "${DRY_RUN:-0}" != 1 ]; then
+        stage0_seed_claim || return 0
+    fi
+
     # 1) Firmware.
     _firmware=$(stage0_detect_firmware) || { stage0_rescue; return 1; }
 
@@ -218,8 +259,11 @@ stage0_main() {
     stage0_net_up || { stage0_rescue; return 1; }
 
     # 3) Menu -> confirmed DeploymentConfig. Any abort/failure here means the
-    #    wipe is not confirmed, so there is no path to disk-prep.
-    if ! stage0_run menu "$STAGE0_MENU" "$STAGE0_CONFIG"; then
+    #    wipe is not confirmed, so there is no path to disk-prep. A test image
+    #    built with a seed config replaces the menu with the seed.
+    if [ -r "$STAGE0_SEED" ]; then
+        stage0_seed_config || { stage0_rescue; return 1; }
+    elif ! stage0_run menu "$STAGE0_MENU" "$STAGE0_CONFIG"; then
         printf 'stage0: menu aborted or failed; entering rescue (no disk write)\n' >&2
         stage0_rescue
         return 1

@@ -133,6 +133,7 @@ export STAGE0_RESCUE="$stubs/rescue"
 export STAGE0_REBOOT="$stubs/reboot"
 export STAGE0_LOG="$tmpdir/stage0.log"
 export STAGE0_RESCUE_SSH=0
+export STAGE0_SEED="$tmpdir/no-seed.json"
 export STAGE0_SYSROOT="$tmpdir/sysroot"
 export STAGE0_NET_IFACE="eth0"
 export STAGE0_NET_MODE="dhcp"
@@ -226,6 +227,55 @@ case "$dry_flat" in
 esac
 assert_eq "dry-run ends with forced reboot" \
     "$(printf '[dry-run] reboot: %s -f' "$STAGE0_REBOOT")" "$(tail -n 1 "$tmpdir/dry.out")"
+
+# ---------------------------------------------------------------------------
+# (6) TEST-ONLY seed config: replaces the menu; one console runs, others follow.
+# ---------------------------------------------------------------------------
+REAL_MENU="$REPO_ROOT/stage0/payload/usr/local/sbin/menu"
+SEED="$tmpdir/seed.json"
+printf '%s\n' "{\"targetDisk\":{\"id\":\"/dev/vda\",\"model\":\"\",\"serial\":\"\",\"size\":\"16G\"},\"os\":{\"category\":\"linux\",\"distro\":\"alpine\",\"version\":\"3.21\",\"extra\":{}},\"network\":{\"mode\":\"dhcp\"}}" > "$SEED"
+cat > "$stubs/follow" <<'EOF'
+#!/bin/sh
+printf 'follow:%s\n' "$1" >> "$MARKER"
+EOF
+chmod +x "$stubs/follow"
+STAGE0_MENU="$REAL_MENU"
+STAGE0_SEED="$SEED"
+STAGE0_SEED_LOCK="$tmpdir/seed.lock"
+STAGE0_FOLLOW="$stubs/follow"
+rm -f "$STAGE0_CONFIG"
+
+: > "$MARKER"
+stage0_main > "$tmpdir/seed.out" 2> "$tmpdir/seed.err"; st=$?
+assert_return_ok "seeded flow returns 0" "$st"
+assert_not_contains "seeded flow does not run the menu" "menu" "$(cat "$MARKER")"
+assert_contains "seeded flow runs disk-prep on the seed disk" "disk-prep:/dev/vda:" "$(cat "$MARKER")"
+assert_contains "seeded flow runs stage1-install" "stage1-install:" "$(cat "$MARKER")"
+assert_eq "seeded flow ends in reboot" "reboot" "$(tail -n 1 "$MARKER")"
+assert_eq "seed copied to the config path" "$(cat "$SEED")" "$(cat "$STAGE0_CONFIG")"
+assert_contains "seeded flow announces the test image" "TEST IMAGE" "$(cat "$tmpdir/seed.err")"
+
+# Second console: the lock is held -> follow the log, never touch the disk.
+: > "$MARKER"
+stage0_main > /dev/null 2> "$tmpdir/seed2.err"; st=$?
+assert_return_ok "second console returns 0" "$st"
+assert_eq "second console only follows the log" "follow:$STAGE0_LOG" "$(cat "$MARKER")"
+
+# Invalid seed -> rescue, no disk-prep.
+rmdir "$STAGE0_SEED_LOCK"
+printf '{"os":{}}\n' > "$SEED"
+: > "$MARKER"
+stage0_main > /dev/null 2>&1; st=$?
+assert_return_fail "invalid seed returns non-zero" "$st"
+assert_not_contains "invalid seed never runs disk-prep" "disk-prep" "$(cat "$MARKER")"
+assert_eq "invalid seed ends in rescue" "rescue" "$(tail -n 1 "$MARKER")"
+
+# No seed file -> the menu runs as before.
+STAGE0_SEED="$tmpdir/no-seed.json"
+STAGE0_MENU="$stubs/menu"
+: > "$MARKER"
+stage0_main > /dev/null 2>&1
+assert_eq "without a seed the menu runs first" "menu" "$(sed -n 2p "$MARKER")"
 
 rm -rf "$tmpdir"
 

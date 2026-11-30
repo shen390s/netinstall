@@ -54,7 +54,19 @@ sh tests/integration/run-in-container.sh
 
 # End-to-end tests (QEMU; run in the privileged container).
 sh tests/e2e/run-in-container.sh
+
+# Check that dist/netinstall.iso carries the current sources (after a build).
+docker run --rm -v "$PWD":/repo:ro --entrypoint sh netinstall-stage0 \
+    -c 'cd /repo && sh tests/integration/test-isocontents.sh'
+
+# Full deployment chain on BIOS and UEFI, through to the final OS (opt-in, slow:
+# needs KVM and network; builds its own seeded test image).
+docker run --rm --privileged -v "$PWD":/repo -e E2E_FULL_CHAIN=1 \
+    -e E2E_ALPINE_MIRROR=http://mirror.nju.edu.cn/alpine \
+    --entrypoint sh netinstall-stage0 -c 'cd /repo && sh tests/e2e/test-fullchain.sh'
 ```
+
+`test-fullchain.sh` boots a test image built with `SEED_CONFIG`, which skips the menu and wipes the VM's disk unattended. Never use `SEED_CONFIG` for an image meant for real machines; `test-isocontents.sh` fails on any image that carries a seed.
 
 The two `run-in-container.sh` wrappers mount the repo at `/repo` and run the real suite inside `netinstall-stage0:latest` under `docker run --privileged`.
 

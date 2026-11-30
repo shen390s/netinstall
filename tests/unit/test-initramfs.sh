@@ -42,6 +42,13 @@ assert_contains() { # name needle haystack
     esac
 }
 
+assert_not_contains() { # name needle haystack
+    case "$3" in
+        *"$2"*) fail "$1" "expected output NOT to contain [$2]" ;;
+        *) pass "$1" ;;
+    esac
+}
+
 # Source the build helper. (RED phase: when build-initramfs.sh is absent, the
 # functions stay undefined and the plan tests fail explicitly.)
 if [ -r "$BUILD_HELPER" ]; then
@@ -154,6 +161,18 @@ assert_return_ok "build_initramfs_plan with DEFAULTS_FILE returns 0" "$st_def"
 assert_contains "plan copies the custom defaults file" \
     "cp $defaults_file $APKOVL_STAGE/etc/netinstall/defaults.conf" "$plan_def"
 unset DEFAULTS_FILE
+
+# SEED_FILE (test only): baked in as seed.json; absent by default.
+assert_not_contains "no seed.json in a normal build" "seed.json" "$plan_def"
+seed_file="$tmpdir/seed.json"
+printf '{}\n' > "$seed_file"
+plan_seed=$(SEED_FILE="$seed_file" build_initramfs_plan 2>/dev/null); st_seed=$?
+assert_return_ok "build_initramfs_plan with SEED_FILE returns 0" "$st_seed"
+assert_contains "plan bakes the seed config" \
+    "cp $seed_file $APKOVL_STAGE/etc/netinstall/seed.json" "$plan_seed"
+plan_seed=$(SEED_FILE="$tmpdir/missing-seed.json" build_initramfs_plan 2>/dev/null); st_seed=$?
+assert_return_fail "unreadable SEED_FILE rejected" "$st_seed"
+assert_eq "unreadable SEED_FILE emits no plan" "" "$plan_seed"
 
 # ---------------------------------------------------------------------------
 # (4) DRY_RUN=1 performs no install / no mkinitfs

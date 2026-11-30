@@ -48,6 +48,17 @@
 #   IPXE_EFI           iPXE UEFI chainloader (default /usr/share/ipxe/ipxe.efi)
 #   GRUB_MKRESCUE      grub-mkrescue binary (default grub-mkrescue)
 #   KERNEL_VERSION     optional; forwarded to the initramfs builder
+#   ALPINE_MIRROR      optional Alpine mirror base URL (e.g.
+#                      http://mirror.nju.edu.cn/alpine). Replaces the
+#                      https://dl-cdn.alpinelinux.org/alpine base of the boot
+#                      `alpine_repo=` in the ISO grub.cfg and netboot menu.ipxe.
+#                      stage0's /etc/apk/repositories comes from alpine_repo, and
+#                      setup-disk copies it into stage1, so it also sets the
+#                      mirror stage1's packages are installed from.
+#   SEED_CONFIG        TEST ONLY: a DeploymentConfig JSON baked in as
+#                      /etc/netinstall/seed.json. stage0 then skips the menu and
+#                      WIPES the seed's target disk unattended. Never set it for
+#                      an image meant for real machines.
 #   DRY_RUN=1          emit the plan, do not build/copy/grub-mkrescue
 #
 # All POSIX sh (busybox ash compatible); no bashisms.
@@ -94,6 +105,32 @@ DEFAULT_PROXY_GITHUB='${DEFAULT_PROXY_GITHUB:-}'
 EOF
 }
 
+# build_alpine_mirror_ok <url>
+# Accept an http(s) mirror base with no whitespace or characters that would
+# break the sed expression / kernel command line (#, ', ", \, &, |).
+build_alpine_mirror_ok() {
+    case "${1:-}" in
+        http://?*|https://?*) ;;
+        *) return 1 ;;
+    esac
+    case "$1" in
+        *[[:space:]\#\'\"\\\&\|]*) return 1 ;;
+    esac
+    return 0
+}
+
+# build_boot_cfg_cmd <src> <dst>
+# Emit the command that installs a boot config: a plain cp, or with
+# ALPINE_MIRROR set, a sed that rewrites the dl-cdn base of alpine_repo=.
+build_boot_cfg_cmd() {
+    if [ -n "${ALPINE_MIRROR:-}" ]; then
+        _m=${ALPINE_MIRROR%/}
+        printf "sed 's#alpine_repo=https://dl-cdn.alpinelinux.org/alpine/#alpine_repo=%s/#' '%s' > '%s'\n" "$_m" "$1" "$2"
+    else
+        printf "cp '%s' '%s'\n" "$1" "$2"
+    fi
+}
+
 # build_assemble_plan
 # Emit the executable plan: initramfs build -> netboot tree -> grub-mkrescue
 # hybrid ISO -> USB image copy. Fails closed when any input is missing,
@@ -129,6 +166,14 @@ build_assemble_plan() {
         printf 'build: missing input(s):\n%b' "$_missing" >&2
         return 1
     fi
+    if [ -n "${ALPINE_MIRROR:-}" ] && ! build_alpine_mirror_ok "$ALPINE_MIRROR"; then
+        printf 'build: invalid ALPINE_MIRROR [%s] (expected http(s)://host/path, no spaces or # \x27 " \\ & |)\n' "$ALPINE_MIRROR" >&2
+        return 1
+    fi
+    if [ -n "${SEED_CONFIG:-}" ] && [ ! -r "$SEED_CONFIG" ]; then
+        printf 'build: SEED_CONFIG not readable: %s\n' "$SEED_CONFIG" >&2
+        return 1
+    fi
 
     # (0) ensure the output root exists before any step writes into it.
     printf "mkdir -p '%s'\n" "$_out"
@@ -141,6 +186,9 @@ build_assemble_plan() {
     if [ -n "$_defaults_file" ]; then
         _builder_env="$_builder_env DEFAULTS_FILE='$_defaults_file'"
     fi
+    if [ -n "${SEED_CONFIG:-}" ]; then
+        _builder_env="$_builder_env SEED_FILE='$SEED_CONFIG'"
+    fi
     printf '%s\n' '# build stage0 initramfs (delegates to stage0/build-initramfs.sh)'
     printf "%s sh '%s'\n" "$_builder_env" "$_builder"
 
@@ -152,7 +200,7 @@ build_assemble_plan() {
     printf "cp '%s' '%s/vmlinuz-lts'\n" "$_kernel" "$_netboot"
     printf "cp '%s' '%s/initramfs-stage0'\n" "$_initramfs" "$_netboot"
     printf "cp '%s' '%s/modloop-lts'\n" "$_modloop" "$_netboot"
-    printf "cp '%s' '%s/menu.ipxe'\n" "$_menu_ipxe" "$_netboot"
+    build_boot_cfg_cmd "$_menu_ipxe" "$_netboot/menu.ipxe"
     printf "cp '%s' '%s/boot/dnsmasq.conf'\n" "$_dnsmasq" "$_netboot"
 
     # (3) build the hybrid ISO via grub-mkrescue (BIOS i386-pc + UEFI
@@ -166,7 +214,7 @@ build_assemble_plan() {
     printf "cp '%s' '%s/vmlinuz-lts'\n" "$_kernel" "$_isotree"
     printf "cp '%s' '%s/initramfs-stage0'\n" "$_initramfs" "$_isotree"
     printf "cp '%s' '%s/modloop-lts'\n" "$_modloop" "$_isotree"
-    printf "cp '%s' '%s/boot/grub/grub.cfg'\n" "$_grub_cfg" "$_isotree"
+    build_boot_cfg_cmd "$_grub_cfg" "$_isotree/boot/grub/grub.cfg"
     # Sort the kernel and initramfs to low LBAs (high sort weight) so grub reads
     # them reliably; the large modloop is never read by grub and sorts last.
     printf "%s -o '%s' --sort-weight 100 vmlinuz-lts --sort-weight 90 initramfs-stage0 '%s'\n" "$_grub_mkrescue" "$_iso" "$_isotree"
@@ -189,6 +237,11 @@ build_assemble_run() {
         build_write_defaults "$_defaults_file" || return $?
     fi
     _plan=$(build_assemble_plan) || return $?
+    if [ -n "${SEED_CONFIG:-}" ]; then
+        printf '%s\n' \
+            'build: WARNING: SEED_CONFIG is set — this is a TEST image.' \
+            'build: WARNING: it skips the menu and WIPES the seed target disk on boot, unattended.' >&2
+    fi
     printf '%s\n' "$_plan"
     if [ "${DRY_RUN:-0}" = 1 ]; then
         return 0
