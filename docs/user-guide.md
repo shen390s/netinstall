@@ -151,6 +151,7 @@ A configured proxy is applied to every download stage:
 - The pinned `reinstall.sh` is patched (see `reinstall/patches/proxy-env.patch`) so those same five variables are forwarded into `reinstall`'s internal install environment, where the actual OS download runs:
   - exported in its installer initramfs (for the boot-time package fetch);
   - saved to `/etc/profile.d/netinstall-proxy.sh` in the installer system and sourced first by `trans.sh`. OpenRC starts `trans.sh` as a `local.d` script with a clean environment, so without this step `apk`, `curl` and `nix` ran without the proxy. Login shells there (for example a manual `/trans.sh` retry) get it too;
+  - when a proxy is set, GNU `wget` is installed before `trans.sh` runs, and the profile puts `/usr/bin` ahead of busybox's `/bin`. Busybox `wget` sends a plain `GET https://…` to an HTTP proxy instead of opening a `CONNECT` tunnel, and proxies such as Privoxy reject that with `400 Bad Request`;
   - appended to `/etc/conf.d/nix-daemon` when nix runs as a daemon.
 
 When the machine is detected as being in China, `trans.sh` points nix at the `mirror.nju.edu.cn` binary cache. The mirror can lag behind a new NixOS release; nix then rebuilds missing packages from source, which fails behind a firewall. The patch keeps `https://cache.nixos.org` as a second substituter, both while installing and in the installed system's `nix.settings.substituters`.

@@ -217,7 +217,11 @@ else
     assert_contains "proxy saved to profile.d for trans.start" \
         '>\$sysroot/etc/profile.d/netinstall-proxy.sh' "$patched_sh"
     assert_contains "trans.start sources the proxy first" \
-        "sed -i '1a . /etc/profile.d/netinstall-proxy.sh' \\\$sysroot/etc/local.d/trans.start" "$patched_sh"
+        "sed -i -e '1a . /etc/profile.d/netinstall-proxy.sh'" "$patched_sh"
+    assert_contains "trans.start installs GNU wget when a proxy is set" \
+        "|| apk add -q wget || true" "$patched_sh"
+    assert_contains "proxy profile puts /usr/bin before busybox /bin" \
+        "'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'" "$patched_sh"
     assert_contains "nix keeps cache.nixos.org as fallback" \
         'substituters = $mirror/store https://cache.nixos.org' "$patched_sh"
     assert_contains "nix daemon gets the proxy via conf.d" \

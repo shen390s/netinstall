@@ -1,5 +1,5 @@
---- a/reinstall/reinstall.sh	2026-12-01 18:29:41.279925834 +0800
-+++ b/reinstall/reinstall.sh	2026-12-01 18:29:41.298905324 +0800
+--- a/reinstall/reinstall.sh	2026-12-01 21:11:47.421811734 +0800
++++ b/reinstall/reinstall.sh	2026-12-01 21:11:47.441803871 +0800
 @@ -4596,6 +4596,11 @@
          [ -d /sys/module/ipv6 ] || modprobe ipv6
          $(get_ip_conf_cmd)
@@ -12,7 +12,7 @@
          return
  EOF
  
-@@ -4614,6 +4619,13 @@
+@@ -4614,6 +4619,17 @@
          # wget --no-check-certificate -O \$sysroot/etc/local.d/trans.start $confhome/trans.sh
          cp /trans.sh \$sysroot/etc/local.d/trans.start
          chmod a+x \$sysroot/etc/local.d/trans.start
@@ -21,12 +21,16 @@
 +        # curl). Save it to profile.d (login shells, a manual /trans.sh retry)
 +        # and source it first thing in trans.start.
 +        mkdir -p \$sysroot/etc/profile.d
-+        printf '%s\n' "export http_proxy='$http_proxy'" "export https_proxy='$https_proxy'" "export all_proxy='$all_proxy'" "export no_proxy='$no_proxy'" "export github_proxy='$github_proxy'" >\$sysroot/etc/profile.d/netinstall-proxy.sh
-+        sed -i '1a . /etc/profile.d/netinstall-proxy.sh' \$sysroot/etc/local.d/trans.start
++        printf '%s\n' "export http_proxy='$http_proxy'" "export https_proxy='$https_proxy'" "export all_proxy='$all_proxy'" "export no_proxy='$no_proxy'" "export github_proxy='$github_proxy'" 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' >\$sysroot/etc/profile.d/netinstall-proxy.sh
++        # busybox wget sends a plain 'GET https://...' to an HTTP proxy (no
++        # CONNECT tunnel), which proxies reject with 400. With a proxy set, install
++        # GNU wget (/usr/bin, first on the PATH above); trans.sh's wget() wrapper
++        # already adapts its options to busybox or GNU wget.
++        sed -i -e '1a . /etc/profile.d/netinstall-proxy.sh' -e '1a [ -z "\$http_proxy\$https_proxy" ] || apk add -q wget || true' \$sysroot/etc/local.d/trans.start
          ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
  
          # 配置 + 自定义驱动
-@@ -4685,6 +4697,21 @@
+@@ -4685,6 +4701,21 @@
      curl -Lo $initrd_dir/initrd-network.sh $confhome/initrd-network.sh
      chmod a+x $initrd_dir/trans.sh $initrd_dir/initrd-network.sh
  

@@ -86,6 +86,8 @@ assert_contains "proxy saved to profile.d for trans.start" \
     'etc/profile.d/netinstall-proxy.sh' "$(cat "$patched")"
 assert_contains "trans.start sources the proxy" \
     "1a . /etc/profile.d/netinstall-proxy.sh" "$(cat "$patched")"
+assert_contains "trans.start installs GNU wget when a proxy is set" \
+    "apk add -q wget" "$(cat "$patched")"
 assert_contains "nix keeps cache.nixos.org as fallback" \
     'store https://cache.nixos.org' "$(cat "$patched")"
 
