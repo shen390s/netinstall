@@ -64,19 +64,30 @@ for line in \
     assert_contains "init hook exports [$line]" "$line" "$(cat "$patched")"
 done
 
-# No other change: the patch must add exactly five lines and be fully
+# No other change: the patch must add exactly its own "+" lines and be fully
 # reversible. (Busybox and GNU `diff` disagree on default output format, so we
 # avoid `diff` and instead (a) count lines and (b) reverse-apply the patch and
 # `cmp` the result against the untouched original — both portable POSIX tools.)
 orig_lines=$(wc -l < "$REINSTALL_SH" | tr -d ' ')
 patched_lines=$(wc -l < "$patched" | tr -d ' ')
+expected_added=$(grep -c '^+\([^+]\|$\)' "$PATCH" || true)
 
-if [ "$((patched_lines - orig_lines))" -eq 5 ]; then
-    pass "patch adds exactly five lines"
+if [ "$((patched_lines - orig_lines))" -eq "$expected_added" ]; then
+    pass "patch adds exactly its $expected_added lines"
 else
-    fail "patch adds exactly five lines" \
-        "expected 5 added lines, got $((patched_lines - orig_lines))"
+    fail "patch adds exactly its $expected_added lines" \
+        "expected $expected_added added lines, got $((patched_lines - orig_lines))"
 fi
+
+# trans.sh runs as an OpenRC local.d script with a clean environment: the
+# patch must carry the proxy into trans.start, and keep cache.nixos.org as a
+# fallback after the China nix mirror.
+assert_contains "proxy saved to profile.d for trans.start" \
+    'etc/profile.d/netinstall-proxy.sh' "$(cat "$patched")"
+assert_contains "trans.start sources the proxy" \
+    "1a . /etc/profile.d/netinstall-proxy.sh" "$(cat "$patched")"
+assert_contains "nix keeps cache.nixos.org as fallback" \
+    'store https://cache.nixos.org' "$(cat "$patched")"
 
 # Reverse-apply on a fresh copy and compare byte-for-byte with the original:
 # any change beyond the added block would break the round-trip.

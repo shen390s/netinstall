@@ -202,12 +202,26 @@ else
     done
     assert_contains "init hook keeps MAC_ADDRESS=1" "MAC_ADDRESS=1" "$hook"
 
-    # (d) the patch changes only the injected lines (5 added, 0 removed)
+    # (d) the patch only adds lines: exactly the "+" lines it carries, 0 removed
     diff "$PATCH_TARGET" "$patch_tmp/reinstall/reinstall.sh" > "$patch_tmp/patch.diff" 2>&1 || true
     added=$(grep -c '^>' "$patch_tmp/patch.diff" || true)
     removed=$(grep -c '^<' "$patch_tmp/patch.diff" || true)
-    assert_eq "patch adds exactly 5 lines" "5" "$added"
+    expected_added=$(grep -c '^+\([^+]\|$\)' "$PATCH_FILE" || true)
+    assert_eq "patch adds exactly its + lines" "$expected_added" "$added"
     assert_eq "patch removes no lines" "0" "$removed"
+
+    # (e) trans.sh runs as an OpenRC local.d script (clean environment): the
+    #     patch saves the proxy to profile.d and sources it in trans.start, and
+    #     keeps cache.nixos.org as a fallback after the China nix mirror.
+    patched_sh=$(cat "$patch_tmp/reinstall/reinstall.sh")
+    assert_contains "proxy saved to profile.d for trans.start" \
+        '>\$sysroot/etc/profile.d/netinstall-proxy.sh' "$patched_sh"
+    assert_contains "trans.start sources the proxy first" \
+        "sed -i '1a . /etc/profile.d/netinstall-proxy.sh' \\\$sysroot/etc/local.d/trans.start" "$patched_sh"
+    assert_contains "nix keeps cache.nixos.org as fallback" \
+        'substituters = $mirror/store https://cache.nixos.org' "$patched_sh"
+    assert_contains "nix daemon gets the proxy via conf.d" \
+        '>>/etc/conf.d/nix-daemon' "$patched_sh"
 
     rm -rf "$patch_tmp"
 fi

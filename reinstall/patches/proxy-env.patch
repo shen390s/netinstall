@@ -1,5 +1,5 @@
---- a/reinstall/reinstall.sh	2026-11-25 20:12:17.132295447 +0800
-+++ b/reinstall/reinstall.sh	2026-11-25 20:12:17.140007584 +0800
+--- a/reinstall/reinstall.sh	2026-12-01 18:29:41.279925834 +0800
++++ b/reinstall/reinstall.sh	2026-12-01 18:29:41.298905324 +0800
 @@ -4596,6 +4596,11 @@
          [ -d /sys/module/ipv6 ] || modprobe ipv6
          $(get_ip_conf_cmd)
@@ -12,3 +12,39 @@
          return
  EOF
  
+@@ -4614,6 +4619,13 @@
+         # wget --no-check-certificate -O \$sysroot/etc/local.d/trans.start $confhome/trans.sh
+         cp /trans.sh \$sysroot/etc/local.d/trans.start
+         chmod a+x \$sysroot/etc/local.d/trans.start
++        # netinstall: OpenRC starts local.d scripts with a clean environment, so
++        # the proxy exported in configure_ip() never reaches trans.sh (apk, nix,
++        # curl). Save it to profile.d (login shells, a manual /trans.sh retry)
++        # and source it first thing in trans.start.
++        mkdir -p \$sysroot/etc/profile.d
++        printf '%s\n' "export http_proxy='$http_proxy'" "export https_proxy='$https_proxy'" "export all_proxy='$all_proxy'" "export no_proxy='$no_proxy'" "export github_proxy='$github_proxy'" >\$sysroot/etc/profile.d/netinstall-proxy.sh
++        sed -i '1a . /etc/profile.d/netinstall-proxy.sh' \$sysroot/etc/local.d/trans.start
+         ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
+ 
+         # 配置 + 自定义驱动
+@@ -4685,6 +4697,21 @@
+     curl -Lo $initrd_dir/initrd-network.sh $confhome/initrd-network.sh
+     chmod a+x $initrd_dir/trans.sh $initrd_dir/initrd-network.sh
+ 
++    # netinstall: the China nix mirror can lag a new NixOS release. When it lacks
++    # a NAR, nix rebuilds the bootstrap toolchain from source, which fails behind
++    # a firewall (gitlab 403, savannah timeouts). Keep cache.nixos.org as a
++    # fallback substituter after the mirror, for nix-env and the installed system.
++    sed -i \
++        -e 's|echo "substituters = \$mirror/store" >>|echo "substituters = $mirror/store https://cache.nixos.org" >>|' \
++        -e 's|lib\.mkForce \[ \\"\$mirror/store\\" \];|lib.mkForce [ \\"$mirror/store\\" \\"https://cache.nixos.org\\" ];|' \
++        $initrd_dir/trans.sh
++    grep -q 'store https://cache.nixos.org' $initrd_dir/trans.sh ||
++        warn 'netinstall: could not add the cache.nixos.org fallback to trans.sh'
++    # netinstall: the nix daemon (nix from alpine apk) does not inherit
++    # trans.start's environment; hand it the proxy through its OpenRC conf.d.
++    sed -i 's|^\([[:space:]]*\)rc-service -q nix-daemon restart|\1[ -f /etc/profile.d/netinstall-proxy.sh ] \&\& cat /etc/profile.d/netinstall-proxy.sh >>/etc/conf.d/nix-daemon\n&|' \
++        $initrd_dir/trans.sh
++
+     # security 源也改用南京大学镜像
+     insert_into_file $initrd_dir/trans.sh after 'Modify Ubuntu' <<'EOF'
+         if is_in_china; then

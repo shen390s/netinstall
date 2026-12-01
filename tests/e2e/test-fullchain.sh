@@ -20,6 +20,10 @@
 # Settings (env):
 #   E2E_FULL_CHAIN=1      enable the test
 #   E2E_FIRMWARE          firmware types to run (default "bios uefi")
+#   E2E_OS                final OS as "distro version" from os-catalog.json
+#                         (default "alpine 3.21"; e.g. "nixos 26.05")
+#   E2E_FINAL_MARKER      serial-console text that proves the final OS booted
+#                         (default "Welcome to <Distro>": Alpine, NixOS, ...)
 #   E2E_ALPINE_MIRROR     ALPINE_MIRROR for the test image (default: build default)
 #   E2E_PROXY_HTTP/HTTPS/ALL/NO/GITHUB  proxy written into the seed config
 #   E2E_TIMEOUT           seconds per firmware run (default 3600)
@@ -96,6 +100,14 @@ ovmf_args() { # <vars copy path>  -> prints qemu args, or fails
 }
 
 # --- seed config (built with the menu's own emitter, so it tracks the schema) --
+set -- ${E2E_OS:-alpine 3.21}
+OS_DISTRO=$1; OS_VERSION=${2:-}
+case "$OS_DISTRO" in
+    nixos) _pretty=NixOS ;;
+    *) _pretty=$(printf '%s' "$OS_DISTRO" | awk '{print toupper(substr($0,1,1)) substr($0,2)}') ;;
+esac
+FINAL_MARKER=${E2E_FINAL_MARKER:-"Welcome to $_pretty"}
+e2e_info "final OS: $OS_DISTRO $OS_VERSION (success marker: \"$FINAL_MARKER\")"
 SEED="$WORK/seed.json"
 (
     MENU_TEST_MODE=1
@@ -103,7 +115,7 @@ SEED="$WORK/seed.json"
     MENU_CONFIG_SCHEMA="$REPO_ROOT/stage0/payload/etc/netinstall/config.schema.json"
     . "$REPO_ROOT/stage0/payload/usr/local/sbin/menu"
     menu_config_emit /dev/vda "" "" 16G \
-        linux alpine 3.21 "" "" "" \
+        linux "$OS_DISTRO" "$OS_VERSION" "" "" "" \
         root e2e-test-pass "" 22 \
         dhcp "" "" "" \
         "${E2E_PROXY_HTTP:-}" "${E2E_PROXY_HTTPS:-}" "${E2E_PROXY_ALL:-}" "${E2E_PROXY_NO:-}" "${E2E_PROXY_GITHUB:-}" \
@@ -191,7 +203,7 @@ run_chain() {
     _i=0
     while [ "$_i" -lt "${E2E_TIMEOUT:-3600}" ]; do
         if ! kill -0 "$QEMU_PID" 2>/dev/null; then _result=qemu-exited; break; fi
-        if grep -aq 'Welcome to Alpine' "$_log" 2>/dev/null; then _result=final-os; break; fi
+        if grep -aqF "$FINAL_MARKER" "$_log" 2>/dev/null; then _result=final-os; break; fi
         if grep -aqE '=== (disk-prep|stage1-install) exit status [1-9]|reinstall.sh failed|not rebooting|entering rescue' "$_log" 2>/dev/null; then
             _result=failed; break
         fi
