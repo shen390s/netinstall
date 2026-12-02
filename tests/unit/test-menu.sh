@@ -247,7 +247,7 @@ assert_eq "non-/dev disk id emits no config" "" "$OUT"
 # Windows / dd per-category `extra` fields round-trip and are validated.
 # ---------------------------------------------------------------------------
 OUT=$(emit windows windows any "Windows 11 Pro" en-us "" \
-    "" "" "" "" \
+    "" "Passw0rd!" "" "" \
     dhcp "" "" "" \
     "" "" "" "" "" \
     yes)
@@ -259,6 +259,18 @@ assert_contains "windows lang" "\"lang\":\"en-us\"" "$OUT"
 menu_config_validate "$OUT" 2>/dev/null
 assert_return_ok "windows config validates" "$?"
 assert_balanced_json "windows config JSON is balanced" "$OUT"
+
+# Windows: reinstall.sh uses only the password; an SSH key is not supported
+# and a missing password would make reinstall.sh prompt (unattended -> abort).
+OUT=$(emit windows windows any "Windows 11 Pro" en-us "" \
+    "" "" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" "" \
+    dhcp "" "" "" "" "" "" "" "" yes 2>/dev/null)
+assert_return_fail "windows with an ssh key (no password) rejected" "$?"
+assert_eq "windows ssh key emits no config" "" "$OUT"
+OUT=$(emit windows windows any "Windows 11 Pro" en-us "" \
+    "" "" "" "" dhcp "" "" "" "" "" "" "" "" yes 2>/dev/null)
+assert_return_fail "windows without a password rejected" "$?"
+assert_eq "windows without password emits no config" "" "$OUT"
 
 OUT=$(emit windows windows any "" "" "" \
     "" "" "" "" \
@@ -322,8 +334,21 @@ assert_eq "unconfirmed wipe sets guard" "unconfirmed" "$MENU_WIPE_GUARD"
 # ---------------------------------------------------------------------------
 tmpdir_pick=$(mktemp -d) || exit 1
 trap 'rm -f "$tmpout"; rm -rf "$tmpdir_pick"' EXIT HUP INT TERM
-cats=$(menu_catalog_categories | tr '\n' ' ')
-assert_eq "catalog categories in catalog order" "linux windows dd " "$cats"
+cats=$(MENU_FIRMWARE=bios menu_catalog_categories | tr '\n' ' ')
+assert_eq "catalog categories in catalog order" "linux windows bsd dd " "$cats"
+
+# bsd: fixed-URL dd images; BIOS-only entries hidden on UEFI.
+assert_eq "bios: bsd distros" "freebsd openbsd opnsense " "$(MENU_FIRMWARE=bios menu_catalog_distros bsd | tr '\n' ' ')"
+assert_eq "uefi: OPNsense nano (BIOS-only) is hidden" "freebsd openbsd " "$(MENU_FIRMWARE=uefi menu_catalog_distros bsd | tr '\n' ' ')"
+assert_eq "freebsd versions, newest (15.1) last" "14.5 15.1-zfs 15.1 " "$(MENU_FIRMWARE=bios menu_catalog_versions bsd freebsd | tr '\n' ' ')"
+assert_contains "bsd category label" "BSD (" "$(menu_category_label bsd)"
+OUT=$(emit bsd freebsd 15.1 "" "" "" ops "" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" 22 dhcp "" "" "" "" "" "" "" "" yes 2>/dev/null)
+assert_return_ok "bsd config emits" "$?"
+assert_contains "bsd config category" "\"category\":\"bsd\"" "$OUT"
+assert_contains "bsd config has empty extra" "\"version\":\"15.1\",\"extra\":{}" "$OUT"
+menu_config_validate "$OUT" 2>/dev/null
+assert_return_ok "bsd config validates" "$?"
+export MENU_FIRMWARE=bios
 distros=$(menu_catalog_distros linux)
 assert_contains "linux distros include debian" "debian" "$distros"
 assert_eq "linux distros are unique" "$(printf '%s\n' "$distros" | sort -u | wc -l)" "$(printf '%s\n' "$distros" | wc -l)"
@@ -381,6 +406,39 @@ assert_contains "picker: category list re-shown with the last choice highlighted
 pick BACK
 assert_return_fail "picker: Cancel on the category list aborts" "$PICK_RC"
 assert_eq "picker: abort emits nothing" "" "$PICK_OUT"
+
+# ---------------------------------------------------------------------------
+# menu_dialog_form: one dialog --form for several fields (dialog stubbed).
+# ---------------------------------------------------------------------------
+fakebin_form="$tmpdir_pick/bin"; mkdir -p "$fakebin_form"
+cat > "$fakebin_form/dialog" <<'EOF'
+#!/bin/sh
+# Record argv; echo each field's initial value back (like pressing OK).
+printf '%s\n' "$@" > "$FORM_ARGV"
+shift 5; shift 0
+while [ "$#" -ge 8 ]; do printf '%s\n' "$4" >&2; shift 8; done
+EOF
+chmod +x "$fakebin_form/dialog"
+FORM_ARGV="$tmpdir_pick/argv"; export FORM_ARGV
+MENU_TMPDIR="$tmpdir_pick"
+exec 3>/dev/null
+tricky='a"b $HOME `x` \n'
+out=$(PATH="$fakebin_form:$PATH" menu_dialog_form "Title" "User" "root" "Password" "$tricky" "Empty" "" "Port" "22")
+assert_return_ok "form returns 0" "$?"
+assert_eq "form field 1" "root" "$(menu_form_field "$out" 1)"
+assert_eq "form field 2 is literal (quotes, \$, backticks, backslash)" "$tricky" "$(menu_form_field "$out" 2)"
+assert_eq "form empty field" "" "$(menu_form_field "$out" 3)"
+assert_eq "form field 4" "22" "$(menu_form_field "$out" 4)"
+argv=$(cat "$FORM_ARGV")
+assert_eq "form uses dialog --form" "--form" "$(sed -n 1p "$FORM_ARGV")"
+assert_eq "form height/width/rows" "11 77 4" "$(sed -n '3p;4p;5p' "$FORM_ARGV" | tr '\n' ' ' | sed 's/ $//')"
+assert_contains "form labels are passed" "Password" "$argv"
+cat > "$fakebin_form/dialog" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+PATH="$fakebin_form:$PATH" menu_dialog_form "Title" "User" "root" >/dev/null
+assert_return_fail "form Cancel returns non-zero" "$?"
 
 # ---------------------------------------------------------------------------
 # Summary

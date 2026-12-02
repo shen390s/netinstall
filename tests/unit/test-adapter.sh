@@ -92,7 +92,7 @@ cat > "$f_arch" <<'EOF'
 EOF
 
 cat > "$f_windows" <<'EOF'
-{"targetDisk":{"id":"/dev/disk/by-id/ata-TEST_1","model":"TestDisk","serial":"SN1","size":"1000"},"os":{"category":"windows","distro":"windows","version":"any","extra":{"imageName":"Windows 11 Pro","lang":"en-us"}},"network":{"mode":"dhcp"}}
+{"targetDisk":{"id":"/dev/disk/by-id/ata-TEST_1","model":"TestDisk","serial":"SN1","size":"1000"},"os":{"category":"windows","distro":"windows","version":"any","extra":{"imageName":"Windows 11 Pro","lang":"en-us"}},"credentials":{"password":"Passw0rd!"},"network":{"mode":"dhcp"}}
 EOF
 
 cat > "$f_dd" <<'EOF'
@@ -130,7 +130,24 @@ argv=$(adapter_argv "$f_arch")
 assert_eq "map(arch) argv" "arch" "$argv"
 
 argv=$(adapter_argv "$f_windows")
-assert_eq "map(windows) argv" "windows --image-name 'Windows 11 Pro' --lang en-us" "$argv"
+assert_eq "map(windows) argv" "windows --image-name 'Windows 11 Pro' --lang en-us --password 'Passw0rd!'" "$argv"
+
+# Credentials fix-ups for configs the menu would not write (hand-edited/older):
+#  - windows: ssh key dropped (with a warning); no password -> refused
+#  - both password and key: key kept, password dropped (with a warning)
+f_win_key="$tmpdir/win-key.json"
+sed 's/"credentials":{"password":"Passw0rd!"}/"credentials":{"password":"Passw0rd!","sshKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample"}/' "$f_windows" > "$f_win_key"
+argv=$(map_config_to_reinstall "$f_win_key" 2>"$tmpdir/win-key.err" | sed -n 1p)
+assert_eq "windows: ssh key dropped, password kept" "windows --image-name 'Windows 11 Pro' --lang en-us --password 'Passw0rd!'" "$argv"
+assert_contains "windows: ssh key drop is warned" "windows does not support ssh keys" "$(cat "$tmpdir/win-key.err")"
+f_win_nopw="$tmpdir/win-nopw.json"
+sed 's/,"credentials":{"password":"Passw0rd!"}//' "$f_windows" > "$f_win_nopw"
+map_config_to_reinstall "$f_win_nopw" >"$tmpdir/win-nopw.out" 2>"$tmpdir/win-nopw.err"
+assert_return_fail "windows without a password refused" "$?"
+assert_eq "windows without a password emits nothing" "" "$(cat "$tmpdir/win-nopw.out")"
+assert_contains "windows without a password explains why" "windows requires a password" "$(cat "$tmpdir/win-nopw.err")"
+map_config_to_reinstall "$f_creds" >/dev/null 2>"$tmpdir/both.err"
+assert_contains "both password and key: warning logged" "accepts only one, using sshKey" "$(cat "$tmpdir/both.err")"
 
 argv=$(adapter_argv "$f_dd")
 assert_eq "map(dd) argv" "dd --img https://example.com/alpine.raw" "$argv"
@@ -202,13 +219,14 @@ else
     done
     assert_contains "init hook keeps MAC_ADDRESS=1" "MAC_ADDRESS=1" "$hook"
 
-    # (d) the patch only adds lines: exactly the "+" lines it carries, 0 removed
+    # (d) the patch changes exactly its own +/- lines, nothing else
     diff "$PATCH_TARGET" "$patch_tmp/reinstall/reinstall.sh" > "$patch_tmp/patch.diff" 2>&1 || true
     added=$(grep -c '^>' "$patch_tmp/patch.diff" || true)
     removed=$(grep -c '^<' "$patch_tmp/patch.diff" || true)
     expected_added=$(grep -c '^+\([^+]\|$\)' "$PATCH_FILE" || true)
+    expected_removed=$(grep -c '^-\([^-]\|$\)' "$PATCH_FILE" || true)
     assert_eq "patch adds exactly its + lines" "$expected_added" "$added"
-    assert_eq "patch removes no lines" "0" "$removed"
+    assert_eq "patch removes exactly its - lines" "$expected_removed" "$removed"
 
     # (e) trans.sh runs as an OpenRC local.d script (clean environment): the
     #     patch saves the proxy to profile.d and sources it in trans.start, and
@@ -226,6 +244,13 @@ else
         'substituters = $mirror/store https://cache.nixos.org' "$patched_sh"
     assert_contains "nix daemon gets the proxy via conf.d" \
         '>>/etc/conf.d/nix-daemon' "$patched_sh"
+    # (f) BSD disk images: bzip2 (OPNsense .img.bz2) and MBR EFI partitions
+    #     (OpenBSD) are accepted by reinstall.sh's dd mode.
+    assert_contains "dd accepts raw.bzip2" "raw.zstd raw.bzip2 raw.tar.gzip" "$patched_sh"
+    assert_contains "file_enhanced unpacks bzip2" "xz | gzip | zstd | bzip2)" "$patched_sh"
+    assert_contains "trans.sh pipe_extract learns bzip2" \
+        "s/^    xz | gzip | zstd)\$/    xz | gzip | zstd | bzip2)/" "$patched_sh"
+    assert_contains "EFI check accepts an MBR 0xef partition" "echo \$mbr_types | grep -qw ef" "$patched_sh"
 
     rm -rf "$patch_tmp"
 fi

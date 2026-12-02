@@ -55,6 +55,12 @@
 #                      stage0's /etc/apk/repositories comes from alpine_repo, and
 #                      setup-disk copies it into stage1, so it also sets the
 #                      mirror stage1's packages are installed from.
+#   BSD_MIRROR         optional mirror base for the bsd catalog images, with
+#                      the standard layout <base>/freebsd/, <base>/OpenBSD/,
+#                      <base>/opnsense/ (e.g. https://mirror.nju.edu.cn). The
+#                      image's os-catalog.json gets download.freebsd.org,
+#                      cdn.openbsd.org/pub/OpenBSD and pkg.opnsense.org
+#                      rewritten to it; the repo catalog is unchanged.
 #   SEED_CONFIG        TEST ONLY: a DeploymentConfig JSON baked in as
 #                      /etc/netinstall/seed.json. stage0 then skips the menu and
 #                      WIPES the seed's target disk unattended. Never set it for
@@ -103,6 +109,24 @@ DEFAULT_PROXY_ALL='${DEFAULT_PROXY_ALL:-}'
 DEFAULT_PROXY_NO='${DEFAULT_PROXY_NO:-}'
 DEFAULT_PROXY_GITHUB='${DEFAULT_PROXY_GITHUB:-}'
 EOF
+}
+
+# build_catalog_file <out_dir>
+# Print the path of the generated os-catalog.json, or nothing when BSD_MIRROR
+# is unset (the repo catalog is baked in unchanged).
+build_catalog_file() {
+    [ -n "${BSD_MIRROR:-}" ] || return 0
+    printf '%s/os-catalog.json\n' "${1:-}"
+}
+
+# build_write_catalog <src> <dst>
+# Write <src> to <dst> with the bsd image hosts rewritten to BSD_MIRROR.
+build_write_catalog() {
+    _m=${BSD_MIRROR%/}
+    sed -e "s#https://download.freebsd.org/#$_m/freebsd/#g" \
+        -e "s#https://cdn.openbsd.org/pub/OpenBSD/#$_m/OpenBSD/#g" \
+        -e "s#https://pkg.opnsense.org/#$_m/opnsense/#g" \
+        "$1" > "$2"
 }
 
 # build_alpine_mirror_ok <url>
@@ -170,6 +194,10 @@ build_assemble_plan() {
         printf 'build: invalid ALPINE_MIRROR [%s] (expected http(s)://host/path, no spaces or # \x27 " \\ & |)\n' "$ALPINE_MIRROR" >&2
         return 1
     fi
+    if [ -n "${BSD_MIRROR:-}" ] && ! build_alpine_mirror_ok "$BSD_MIRROR"; then
+        printf 'build: invalid BSD_MIRROR [%s] (expected http(s)://host/path, no spaces or # \x27 " \\ & |)\n' "$BSD_MIRROR" >&2
+        return 1
+    fi
     if [ -n "${SEED_CONFIG:-}" ] && [ ! -r "$SEED_CONFIG" ]; then
         printf 'build: SEED_CONFIG not readable: %s\n' "$SEED_CONFIG" >&2
         return 1
@@ -188,6 +216,10 @@ build_assemble_plan() {
     fi
     if [ -n "${SEED_CONFIG:-}" ]; then
         _builder_env="$_builder_env SEED_FILE='$SEED_CONFIG'"
+    fi
+    _catalog_file=$(build_catalog_file "$_out")
+    if [ -n "$_catalog_file" ]; then
+        _builder_env="$_builder_env CATALOG_FILE='$_catalog_file'"
     fi
     printf '%s\n' '# build stage0 initramfs (delegates to stage0/build-initramfs.sh)'
     printf "%s sh '%s'\n" "$_builder_env" "$_builder"
@@ -229,12 +261,19 @@ build_assemble_plan() {
 # `sh -e`. A failed plan (missing input) returns non-zero without executing
 # anything.
 build_assemble_run() {
-    # Generate the defaults.conf (side effect) before the plan references it.
-    _out=${OUT_DIR:-"${REPO_ROOT:-.}/dist"}
-    _defaults_file=$(build_defaults_file "$_out")
+    # Generate the defaults.conf and catalog override (side effects) before the
+    # plan references them. Own variable: the helpers reuse `_out`.
+    _run_out=${OUT_DIR:-"${REPO_ROOT:-.}/dist"}
+    _defaults_file=$(build_defaults_file "$_run_out")
     if [ -n "$_defaults_file" ] && [ "${DRY_RUN:-0}" != 1 ]; then
-        mkdir -p "$_out" || return $?
+        mkdir -p "$_run_out" || return $?
         build_write_defaults "$_defaults_file" || return $?
+    fi
+    _catalog_file=$(build_catalog_file "$_run_out")
+    if [ -n "$_catalog_file" ] && [ "${DRY_RUN:-0}" != 1 ]; then
+        build_alpine_mirror_ok "$BSD_MIRROR" || { printf 'build: invalid BSD_MIRROR [%s]\n' "$BSD_MIRROR" >&2; return 1; }
+        mkdir -p "$_run_out" || return $?
+        build_write_catalog "${REPO_ROOT:-.}/stage0/payload/etc/netinstall/os-catalog.json" "$_catalog_file" || return $?
     fi
     _plan=$(build_assemble_plan) || return $?
     if [ -n "${SEED_CONFIG:-}" ]; then

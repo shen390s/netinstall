@@ -107,7 +107,7 @@ map_config_to_reinstall() {
 
     # Reject anything not in the os-catalog (requirement 4.3) before emitting argv.
     case "$_cat" in
-        linux | windows | dd) ;;
+        linux | windows | dd | bsd) ;;
         *) echo "reinstall-adapter: unsupported os [$_cat/$_distro/$_ver]" >&2; return 2 ;;
     esac
     _argv_body=$(adapter_catalog_argv "$_cat" "$_distro" "$_ver")
@@ -146,10 +146,21 @@ map_config_to_reinstall() {
     _frpc_config=$(adapter_json_get_str "$_cfg" frpcConfig)
 
     # reinstall.sh rejects --password together with --ssh-key ("Cannot set both
-    # password and ssh key") and exits 1. A config can still carry both (written
-    # by an older menu, or edited by hand), so prefer the key and drop the
-    # password, matching what the menu does.
-    [ -n "$_ssh_key" ] && _password=''
+    # password and ssh key") and exits 1, and Windows uses only the password.
+    # The menu already enforces both; a hand-edited or older config may not, so
+    # fix it up here and say so on stderr (stage1 logs it).
+    if [ "$_cat" = windows ] && [ -n "$_ssh_key" ]; then
+        echo "reinstall-adapter: warning: windows does not support ssh keys; ignoring sshKey" >&2
+        _ssh_key=''
+    fi
+    if [ -n "$_ssh_key" ] && [ -n "$_password" ]; then
+        echo "reinstall-adapter: warning: config sets both password and sshKey; reinstall.sh accepts only one, using sshKey" >&2
+        _password=''
+    fi
+    if [ "$_cat" = windows ] && [ -z "$_password" ]; then
+        echo "reinstall-adapter: windows requires a password (reinstall.sh would prompt for one)" >&2
+        return 1
+    fi
 
     [ -n "$_username" ] && _argv="$_argv --username $(adapter_shell_quote "$_username")"
     [ -n "$_password" ] && _argv="$_argv --password $(adapter_shell_quote "$_password")"

@@ -174,6 +174,15 @@ plan_seed=$(SEED_FILE="$tmpdir/missing-seed.json" build_initramfs_plan 2>/dev/nu
 assert_return_fail "unreadable SEED_FILE rejected" "$st_seed"
 assert_eq "unreadable SEED_FILE emits no plan" "" "$plan_seed"
 
+# CATALOG_FILE (build.sh BSD_MIRROR): copied over the baked catalog.
+cat_file="$tmpdir/cat.json"
+printf '{}\n' > "$cat_file"
+plan_cat=$(CATALOG_FILE="$cat_file" build_initramfs_plan 2>/dev/null)
+assert_contains "plan copies the catalog override" \
+    "cp $cat_file $APKOVL_STAGE/etc/netinstall/os-catalog.json" "$plan_cat"
+plan_cat=$(CATALOG_FILE="$tmpdir/missing-cat.json" build_initramfs_plan 2>/dev/null); st_cat=$?
+assert_return_fail "unreadable CATALOG_FILE rejected" "$st_cat"
+
 # ---------------------------------------------------------------------------
 # (4) DRY_RUN=1 performs no install / no mkinitfs
 # ---------------------------------------------------------------------------

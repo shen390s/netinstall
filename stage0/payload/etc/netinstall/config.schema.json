@@ -30,7 +30,7 @@
       "properties": {
         "category": {
           "type": "string",
-          "enum": ["linux", "windows", "dd"]
+          "enum": ["linux", "windows", "dd", "bsd"]
         },
         "distro": { "type": "string" },
         "version": { "type": "string" },

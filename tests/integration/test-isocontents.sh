@@ -97,7 +97,7 @@ tar -xzf "$W/rd/stage0.apkovl.tar.gz" -C "$W/ovl"
 map=$(build_initramfs_install_map)
 while read -r src dst; do
     [ -n "$src" ] || continue
-    case "$dst" in /etc/netinstall/defaults.conf) continue ;; esac
+    case "$dst" in /etc/netinstall/defaults.conf|/etc/netinstall/os-catalog.json) continue ;; esac
     rel=${src#"$REPO_ROOT"/}
     if [ ! -f "$W/ovl$dst" ]; then
         fail "image has $dst" "missing"
@@ -126,6 +126,18 @@ elif [ -f "$DIST/defaults.conf" ] && cmp -s "$img_def" "$DIST/defaults.conf"; th
     pass "defaults.conf is the build-generated one ($DIST/defaults.conf)"
 else
     fail "defaults.conf matches the repo or the build output" "neither stage0 payload nor $DIST/defaults.conf"
+fi
+
+# os-catalog.json: the repo catalog, or the BSD_MIRROR-rewritten build copy.
+img_cat="$W/ovl/etc/netinstall/os-catalog.json"
+if [ ! -f "$img_cat" ]; then
+    fail "image has os-catalog.json" "missing"
+elif cmp -s "$img_cat" "$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json"; then
+    pass "os-catalog.json is the repo catalog"
+elif [ -f "$DIST/os-catalog.json" ] && cmp -s "$img_cat" "$DIST/os-catalog.json"; then
+    pass "os-catalog.json is the build-generated one (BSD_MIRROR: $(grep -o 'https\?://[^"]*/freebsd/' "$img_cat" | head -n 1))"
+else
+    fail "os-catalog.json matches the repo or the build output" "neither stage0 payload nor $DIST/os-catalog.json"
 fi
 
 # --- 6. safety: no test seed, no stale hook ---------------------------------

@@ -78,6 +78,8 @@ You can pre-fill several stage0 menu prompts at build time so operators don't ha
 
 `ALPINE_MIRROR` (in `build.conf`, or as an environment variable to `build.sh`) sets the Alpine mirror the image installs packages from, for example `ALPINE_MIRROR=http://mirror.nju.edu.cn/alpine`. It replaces the `https://dl-cdn.alpinelinux.org/alpine` base of the `alpine_repo=` boot argument in both the ISO's `grub.cfg` and the netboot `menu.ipxe`. Stage0 writes its `/etc/apk/repositories` from that argument and `setup-disk` copies it into stage1, so the same mirror serves both stage0's boot-time packages and stage1's install. Empty keeps the default CDN. Use it when the CDN is slow from your network: `setup-disk` downloads the stage1 kernel and packages, and a slow mirror is the most common reason stage0 appears to hang at "Installing system".
 
+`BSD_MIRROR` does the same for the BSD disk images. Give it a mirror base with the standard layout (`<base>/freebsd/`, `<base>/OpenBSD/`, `<base>/opnsense/`), for example `BSD_MIRROR=https://mirror.nju.edu.cn`. The image's `os-catalog.json` then points the FreeBSD, OpenBSD and OPNsense URLs at it; the repo catalog keeps the official URLs. From mainland China the official servers can be 20-80x slower (tens to a few hundred KB/s for a 636 MB FreeBSD image).
+
 ## The stage0 menu
 
 Once the stage0 image finishes loading, it presents a `dialog` text menu over the console/serial. All choices are collected before anything is written, and nothing is written until the final confirmation.
@@ -97,18 +99,25 @@ You pick an OS from the catalog (`os-catalog.json`) in up to three steps:
 A step with a single choice is skipped: Windows and dd go straight to their prompts, and a distribution with one version (for example NixOS 26.05) skips the version list. In steps 2 and 3 the Cancel button reads **Back** and returns to the previous step with your last choice highlighted; Cancel on the first step aborts the menu.
 
 - **Windows**: you are then prompted for the image name (default `Windows 11 Pro`) and language (default `en-us`).
+- **BSD**: ready-made disk images written with `reinstall`'s `dd` mode, at the most recent releases when this catalog was last updated:
+  - **FreeBSD** 15.1 (UFS, pre-selected), 15.1-zfs, 14.5: the official VM images (`*.raw.xz`). They boot on BIOS and UEFI and grow the root filesystem to the whole disk on first boot. Their console is the VGA screen, not the serial port.
+  - **OpenBSD** 8.0-installer: `miniroot80.img`. OpenBSD publishes no preinstalled images, so this boots the **interactive OpenBSD installer** on the console; fetch the sets over HTTP and install onto the same disk.
+  - **OPNsense** 26.7-nano: the preinstalled nano image (`*.img.bz2`). It has no EFI boot path, so it is only offered on BIOS machines (hidden from the menu on UEFI).
 - **dd**: a raw disk image; you are prompted for the image URL.
+
+BSD images come from the projects' own servers unless the image is built with `BSD_MIRROR` (see [Package mirror](#package-mirror)). The credentials you enter only apply to `reinstall`'s temporary installer, not to the BSD system, which keeps its own defaults (for example, FreeBSD's VM images let `root` log in on the console with no password; set one right away).
 
 Selecting something `reinstall` cannot install is rejected at the menu, before any write.
 
 ### 3. Credentials
 
-Optional login credentials for the **final installed OS** (they map to `reinstall` flags `--username`, `--password`, `--ssh-key`, `--ssh-port`):
+Login credentials for the **final installed OS** (they map to `reinstall` flags `--username`, `--password`, `--ssh-key`, `--ssh-port`). One form holds the **username**, **password**, **SSH public key** and **SSH port** (default `22`), pre-filled from the build defaults. Any field may be left empty.
 
-- Username (leave empty to skip)
-- Password (leave empty to skip)
-- SSH public key (leave empty to skip)
-- SSH port (default 22)
+`reinstall` accepts a password **or** an SSH key, never both. If you fill in both, the menu warns you and asks which one the new OS should use (the key is pre-selected).
+
+For **Windows**, the form has no SSH key field and the password is required: `reinstall` sets the Windows account password and does not support SSH keys. The form is shown again until a password is entered.
+
+For **dd** and **BSD** images, the credentials only give access to `reinstall`'s temporary installer (for example over SSH while the image is written).
 
 The SSH key here is for the final OS. The stage0 **rescue** SSH shell uses a separate key (see Rescue and observability).
 
@@ -121,7 +130,7 @@ This choice is recorded in the deployment configuration. Note: stage1 and `reins
 
 ### 5. Proxy
 
-Optional egress proxy for restricted networks (all fields are skippable):
+Optional egress proxy for restricted networks. One form holds all five settings, pre-filled from the build defaults; leave a field empty to skip it:
 
 - **HTTP proxy**
 - **HTTPS proxy**

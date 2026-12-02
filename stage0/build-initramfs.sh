@@ -29,6 +29,8 @@
 #   DEFAULTS_FILE         optional generated defaults.conf (from build.sh)
 #   SEED_FILE             TEST ONLY: DeploymentConfig baked in as
 #                         /etc/netinstall/seed.json (unattended install)
+#   CATALOG_FILE          optional os-catalog.json override (from build.sh
+#                         BSD_MIRROR)
 #   DRY_RUN=1             emit the plan, do not install or run mkinitfs
 #
 # All POSIX sh (busybox ash compatible); no bashisms.
@@ -108,6 +110,10 @@ EOF
         printf 'build-initramfs: SEED_FILE not readable: %s\n' "$SEED_FILE" >&2
         return 1
     fi
+    if [ -n "${CATALOG_FILE:-}" ] && [ ! -r "$CATALOG_FILE" ]; then
+        printf 'build-initramfs: CATALOG_FILE not readable: %s\n' "$CATALOG_FILE" >&2
+        return 1
+    fi
 
     # Stage the payload into a temp dir (paths relative to the apkovl root, so
     # the tar entries have no leading slash — what initramfs-init's unpack_apkovl
@@ -135,6 +141,11 @@ EOF
     # SEED_CONFIG). Absent from every normal build.
     if [ -n "${SEED_FILE:-}" ]; then
         printf 'cp %s %s/etc/netinstall/seed.json\n' "$SEED_FILE" "$_stage"
+    fi
+
+    # Optional catalog override (build.sh BSD_MIRROR: bsd image URLs rewritten).
+    if [ -n "${CATALOG_FILE:-}" ]; then
+        printf 'cp %s %s/etc/netinstall/os-catalog.json\n' "$CATALOG_FILE" "$_stage"
     fi
 
     # Normalize +x on every command-invoked script (menu/disk-prep/rescue are

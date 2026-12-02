@@ -71,12 +71,14 @@ done
 orig_lines=$(wc -l < "$REINSTALL_SH" | tr -d ' ')
 patched_lines=$(wc -l < "$patched" | tr -d ' ')
 expected_added=$(grep -c '^+\([^+]\|$\)' "$PATCH" || true)
+expected_removed=$(grep -c '^-\([^-]\|$\)' "$PATCH" || true)
+expected_delta=$((expected_added - expected_removed))
 
-if [ "$((patched_lines - orig_lines))" -eq "$expected_added" ]; then
-    pass "patch adds exactly its $expected_added lines"
+if [ "$((patched_lines - orig_lines))" -eq "$expected_delta" ]; then
+    pass "patch changes the line count by exactly its +/- lines ($expected_delta)"
 else
-    fail "patch adds exactly its $expected_added lines" \
-        "expected $expected_added added lines, got $((patched_lines - orig_lines))"
+    fail "patch changes the line count by exactly its +/- lines ($expected_delta)" \
+        "expected $expected_delta, got $((patched_lines - orig_lines))"
 fi
 
 # trans.sh runs as an OpenRC local.d script with a clean environment: the

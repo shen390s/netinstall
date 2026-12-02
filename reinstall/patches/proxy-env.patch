@@ -1,6 +1,37 @@
---- a/reinstall/reinstall.sh	2026-12-01 21:11:47.421811734 +0800
-+++ b/reinstall/reinstall.sh	2026-12-01 21:11:47.441803871 +0800
-@@ -4596,6 +4596,11 @@
+--- a/reinstall/reinstall.sh	2026-12-02 21:32:09.408588461 +0800
++++ b/reinstall/reinstall.sh	2026-12-02 21:32:09.429836876 +0800
+@@ -580,7 +580,7 @@
+         type="$(file -b $file | fix_file_type)"
+         full_type="$type.$full_type"
+         case "$type" in
+-        xz | gzip | zstd)
++        xz | gzip | zstd | bzip2)
+             install_pkg "$type"
+             $type -dc <"$file" | head -c 1048576 >"$file.inside"
+             mv -f "$file.inside" "$file"
+@@ -2004,7 +2004,7 @@
+     # shellcheck disable=SC2154
+     setos_dd() {
+         # raw 包含 vhd
+-        test_url $img 'raw raw.gzip raw.xz raw.zstd raw.tar.gzip raw.tar.xz raw.tar.zstd qemu' img_type
++        test_url $img 'raw raw.gzip raw.xz raw.zstd raw.bzip2 raw.tar.gzip raw.tar.xz raw.tar.zstd qemu' img_type
+ 
+         if is_efi; then
+             install_pkg hexdump
+@@ -2021,7 +2021,11 @@
+             # 仅打印前34个扇区 * 4096字节（按最大的算）
+             # 每行128字节
+             hexdump -n $((34 * 4096)) -e '128/1 "%02x" "\n"' -v "$tmp/img-test" >$tmp/img-test-hex
+-            if grep -q '^28732ac11ff8d211ba4b00a0c93ec93b' $tmp/img-test-hex; then
++            # netinstall: an MBR partition of type 0xef (EFI System) counts too.
++            mbr_types=$(od -An -tx1 -j 450 -N 1 $tmp/img-test; od -An -tx1 -j 466 -N 1 $tmp/img-test;
++                od -An -tx1 -j 482 -N 1 $tmp/img-test; od -An -tx1 -j 498 -N 1 $tmp/img-test)
++            if grep -q '^28732ac11ff8d211ba4b00a0c93ec93b' $tmp/img-test-hex ||
++                echo $mbr_types | grep -qw ef; then
+                 echo 'DD: Image is EFI.'
+             else
+                 echo 'DD: Image is not EFI.'
+@@ -4596,6 +4600,11 @@
          [ -d /sys/module/ipv6 ] || modprobe ipv6
          $(get_ip_conf_cmd)
          MAC_ADDRESS=1
@@ -12,7 +43,7 @@
          return
  EOF
  
-@@ -4614,6 +4619,17 @@
+@@ -4614,6 +4623,17 @@
          # wget --no-check-certificate -O \$sysroot/etc/local.d/trans.start $confhome/trans.sh
          cp /trans.sh \$sysroot/etc/local.d/trans.start
          chmod a+x \$sysroot/etc/local.d/trans.start
@@ -30,7 +61,7 @@
          ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
  
          # 配置 + 自定义驱动
-@@ -4685,6 +4701,21 @@
+@@ -4685,6 +4705,23 @@
      curl -Lo $initrd_dir/initrd-network.sh $confhome/initrd-network.sh
      chmod a+x $initrd_dir/trans.sh $initrd_dir/initrd-network.sh
  
@@ -42,6 +73,8 @@
 +        -e 's|echo "substituters = \$mirror/store" >>|echo "substituters = $mirror/store https://cache.nixos.org" >>|' \
 +        -e 's|lib\.mkForce \[ \\"\$mirror/store\\" \];|lib.mkForce [ \\"$mirror/store\\" \\"https://cache.nixos.org\\" ];|' \
 +        $initrd_dir/trans.sh
++    # netinstall: dd images may be bzip2-compressed (OPNsense .img.bz2).
++    sed -i 's/^    xz | gzip | zstd)$/    xz | gzip | zstd | bzip2)/' $initrd_dir/trans.sh
 +    grep -q 'store https://cache.nixos.org' $initrd_dir/trans.sh ||
 +        warn 'netinstall: could not add the cache.nixos.org fallback to trans.sh'
 +    # netinstall: the nix daemon (nix from alpine apk) does not inherit

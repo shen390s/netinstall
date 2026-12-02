@@ -221,8 +221,8 @@ def check_schema_structure(schema):
     assert {"model", "serial"} <= set(props["targetDisk"]["properties"])
 
     assert props["os"]["type"] == "object"
-    assert props["os"]["properties"]["category"].get("enum") == ["linux", "windows", "dd"], \
-        "os.category must be the closed enum linux/windows/dd"
+    assert props["os"]["properties"]["category"].get("enum") == ["linux", "windows", "dd", "bsd"], \
+        "os.category must be the closed enum linux/windows/dd/bsd"
     assert props["os"]["properties"]["extra"]["type"] == "object"
 
     assert props["credentials"]["type"] == "object"
@@ -318,6 +318,19 @@ def check_catalog_argv_syntax(catalog):
     assert dd_argv[0] == "dd"
     assert "--img" in dd_argv
 
+    # bsd entries are fixed-URL dd images: reinstall.sh dd --img <https URL>.
+    bsd = [e for e in catalog["entries"] if e["category"] == "bsd"]
+    assert {e["distro"] for e in bsd} >= {"freebsd", "openbsd", "opnsense"}, \
+        f"bsd category must offer freebsd/openbsd/opnsense; got {[e['distro'] for e in bsd]}"
+    for e in bsd:
+        argv = e["argv"]
+        assert argv[0] == "dd" and argv[1] == "--img" and len(argv) == 3, f"bsd argv must be dd --img <url>: {e}"
+        assert argv[2].startswith("https://"), f"bsd image must be an https URL: {e}"
+        assert e.get("firmware", "any") in ("any", "bios"), f"bad firmware marker: {e}"
+    opn = [e for e in bsd if e["distro"] == "opnsense"]
+    assert all(e.get("firmware") == "bios" for e in opn), \
+        "OPNsense nano images have no EFI boot path; mark them firmware=bios"
+
 
 def parse_reinstall_usage(path):
     """Extract {distro: [versions]} from reinstall.sh's usage heredoc.
@@ -356,15 +369,17 @@ def parse_reinstall_usage(path):
 
 
 def check_catalog_matches_reinstall(catalog, reinstall_path):
-    """Every catalog distro/version must be supported by the pinned reinstall.sh."""
+    """Every catalog entry must map to a distro/version the pinned reinstall.sh
+    supports. The reinstall.sh distro is argv[0]: usually the catalog distro,
+    but `dd` for disk-image entries such as the bsd category."""
     supported = parse_reinstall_usage(reinstall_path)
     for entry in catalog["entries"]:
-        distro = entry["distro"]
+        distro = entry["argv"][0]
         version = entry["version"]
         assert distro in supported, \
-            f"catalog distro {distro!r} is not in reinstall.sh usage"
-        if not supported[distro]:
-            continue  # version-less distro (arch/windows/dd/...): any version is fine
+            f"catalog entry {entry['distro']!r} uses reinstall.sh distro {distro!r}, which is not in its usage"
+        if distro != entry["distro"] or not supported[distro]:
+            continue  # disk image, or version-less distro (arch/windows/dd/...)
         if version in supported[distro]:
             continue
         base = version.split("-")[0]  # strip e.g. "-minimal" flag suffix

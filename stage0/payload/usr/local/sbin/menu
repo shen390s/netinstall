@@ -91,9 +91,18 @@ menu_os_supported() {
 
 # menu_catalog_list
 # Emit `category|distro|version` lines from the OS catalog (for the TUI menu).
+# Entries marked `"firmware": "bios"` (images with no EFI boot path) are left
+# out on UEFI machines (MENU_FIRMWARE=uefi, detected from /sys/firmware/efi).
 menu_catalog_list() {
-    sed -n 's/.*"category": "\([^"]*\)", "distro": "\([^"]*\)", "version": "\([^"]*\)".*/\1|\2|\3/p' \
-        "$MENU_OS_CATALOG"
+    _fw=${MENU_FIRMWARE:-}
+    if [ -z "$_fw" ]; then
+        if [ -d /sys/firmware/efi ]; then _fw=uefi; else _fw=bios; fi
+    fi
+    if [ "$_fw" = uefi ]; then
+        grep -v '"firmware": "bios"' "$MENU_OS_CATALOG"
+    else
+        cat "$MENU_OS_CATALOG"
+    fi | sed -n 's/.*"category": "\([^"]*\)", "distro": "\([^"]*\)", "version": "\([^"]*\)".*/\1|\2|\3/p'
 }
 
 # menu_catalog_categories
@@ -121,6 +130,7 @@ menu_category_label() {
     case "$1" in
         linux)   printf 'Linux (%s distributions)' "$_n" ;;
         windows) printf 'Windows (ISO image name + language)' ;;
+        bsd)     printf 'BSD (FreeBSD / OpenBSD / OPNsense disk images)' ;;
         dd)      printf 'Disk image (raw/compressed image from URL)' ;;
         *)       printf '%s (%s)' "$1" "$_n" ;;
     esac
@@ -244,7 +254,7 @@ menu_config_emit() {
 
     # 3) OS selection: closed category enum + catalog membership + per-category extra.
     case "$_os_cat" in
-        linux|windows|dd) ;;
+        linux|windows|dd|bsd) ;;
         *) echo "menu: unsupported os.category [$_os_cat]" >&2; return 1 ;;
     esac
     menu_os_supported "$_os_cat" "$_os_distro" "$_os_ver" || {
@@ -282,13 +292,19 @@ menu_config_emit() {
         echo "menu: password and ssh key are mutually exclusive (set one, not both)" >&2
         return 1
     fi
+    # Windows: reinstall.sh only uses the password (no SSH keys), and with no
+    # password it would prompt for one, which hangs/aborts the unattended stage1.
+    if [ "$_os_cat" = windows ]; then
+        [ -z "$_ssh_key" ] || { echo "menu: windows does not support an ssh key; set a password" >&2; return 1; }
+        [ -n "$_pass" ] || { echo "menu: windows requires a password" >&2; return 1; }
+    fi
 
     # 5) Assemble the JSON object.
     _td_json="\"targetDisk\":{\"id\":\"$(menu_json_escape "$_disk_id")\",\"model\":\"$(menu_json_escape "$_disk_model")\",\"serial\":\"$(menu_json_escape "$_disk_serial")\",\"size\":\"$(menu_json_escape "$_disk_size")\"}"
 
     _os_json="\"os\":{\"category\":\"$_os_cat\",\"distro\":\"$(menu_json_escape "$_os_distro")\",\"version\":\"$(menu_json_escape "$_os_ver")\",\"extra\":"
     case "$_os_cat" in
-        linux)   _os_json="$_os_json{}" ;;
+        linux|bsd) _os_json="$_os_json{}" ;;
         windows) _os_json="$_os_json{\"imageName\":\"$(menu_json_escape "$_os_image_name")\",\"lang\":\"$(menu_json_escape "$_os_lang")\"}" ;;
         dd)      _os_json="$_os_json{\"img\":\"$(menu_json_escape "$_os_img")\"}" ;;
     esac
@@ -401,7 +417,7 @@ menu_config_validate() {
 
     _cat=$(menu_json_get_str "$_cfg" category)
     case "$_cat" in
-        linux|windows|dd) ;;
+        linux|windows|dd|bsd) ;;
         *) echo "menu: invalid os.category [$_cat]" >&2; return 1 ;;
     esac
     case "$_cat" in
@@ -438,6 +454,40 @@ menu_dialog_input() {
     _f="$MENU_TMPDIR/input"
     dialog --inputbox "$_title" 0 0 "$_default" 2>"$_f" >&3 || return 1
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
+}
+
+# menu_dialog_form <title> <label> <value> [<label> <value> ...]
+# One dialog with several labelled input fields; echoes the field values one per
+# line, in order (empty lines for empty fields). Field values are single-line.
+menu_dialog_form() {
+    _title=$1; shift
+    _f="$MENU_TMPDIR/form"
+    _n=0; _lw=0
+    for _a in "$@"; do
+        _n=$((_n + 1))
+        [ $((_n % 2)) -eq 1 ] && [ "${#_a}" -gt "$_lw" ] && _lw=${#_a}
+    done
+    _fields=$((_n / 2))
+    _x=$((_lw + 3))
+    _fw=${MENU_FORM_WIDTH:-60}
+    # Build the dialog call from variable references (values are never pasted
+    # into the eval'd text, so quotes/backslashes in them are safe).
+    _cmd="dialog --form \"\$_title\" $((_fields + 7)) $((_x + _fw + 6)) $_fields"
+    _i=1
+    while [ "$#" -ge 2 ]; do
+        eval "_lab_$_i=\$1; _val_$_i=\$2"
+        _cmd="$_cmd \"\$_lab_$_i\" $_i 1 \"\$_val_$_i\" $_i $_x $_fw 2048"
+        _i=$((_i + 1))
+        shift 2
+    done
+    eval "$_cmd" 2>"$_f" >&3 || return 1
+    cat "$_f"
+}
+
+# menu_form_field <form-output> <n>
+# The n-th value (1-based) from menu_dialog_form output, trimmed.
+menu_form_field() {
+    printf '%s\n' "$1" | sed -n "${2}p" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
 }
 
 # menu_dialog_select <title> <default-tag> [tag item ...] — menu; echo the chosen
@@ -536,15 +586,42 @@ EOF
     esac
 
     # --- Credentials ---------------------------------------------------------
-    _user=$(menu_dialog_input "Username (leave empty to skip)" "${DEFAULT_USERNAME:-}") || return 1
-    _pass=$(menu_dialog_input "Password (leave empty to skip)" "${DEFAULT_PASSWORD:-}") || return 1
-    _ssh_key=$(menu_dialog_input "SSH public key (leave empty to skip)" "${DEFAULT_SSH_KEY:-}") || return 1
-    _ssh_port=$(menu_dialog_input "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
-
-    # reinstall.sh accepts a password OR an ssh key, not both. Prefer the key.
-    if [ -n "$_pass" ] && [ -n "$_ssh_key" ]; then
-        menu_msgbox "Password and SSH key cannot both be set.\nClearing the password (the SSH key is kept)."
-        _pass=''
+    # One form. reinstall.sh takes a password OR an SSH key, never both. Windows
+    # uses only the password (for its account), so its form has no key field and
+    # the password is required; for other OSes, when both are set, the operator
+    # picks one.
+    if [ "$_os_cat" = windows ]; then
+        _ssh_key=''
+        _f_user=${DEFAULT_USERNAME:-}; _f_pass=${DEFAULT_PASSWORD:-}; _f_port=${DEFAULT_SSH_PORT:-22}
+        while :; do
+            _form=$(menu_dialog_form "Credentials (Windows: password required; SSH keys are not supported)" \
+                "Username" "$_f_user" \
+                "Password" "$_f_pass" \
+                "SSH port" "$_f_port") || return 1
+            _user=$(menu_form_field "$_form" 1); _pass=$(menu_form_field "$_form" 2); _ssh_port=$(menu_form_field "$_form" 3)
+            [ -n "$_pass" ] && break
+            menu_msgbox "Windows needs a password.\nreinstall.sh cannot set up Windows with an SSH key."
+            _f_user=$_user; _f_pass=''; _f_port=$_ssh_port
+        done
+    else
+        _form=$(menu_dialog_form "Credentials (set a password OR an SSH key; leave others empty)" \
+            "Username" "${DEFAULT_USERNAME:-}" \
+            "Password" "${DEFAULT_PASSWORD:-}" \
+            "SSH public key" "${DEFAULT_SSH_KEY:-}" \
+            "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
+        _user=$(menu_form_field "$_form" 1)
+        _pass=$(menu_form_field "$_form" 2)
+        _ssh_key=$(menu_form_field "$_form" 3)
+        _ssh_port=$(menu_form_field "$_form" 4)
+        if [ -n "$_pass" ] && [ -n "$_ssh_key" ]; then
+            case "$(menu_dialog_select "Both a password and an SSH key are set, but reinstall.sh accepts only one. Which one should the new OS use?" key \
+                key "SSH public key (the password is not set)" \
+                password "Password (the SSH key is not installed)")" in
+                password) _ssh_key='' ;;
+                key) _pass='' ;;
+                *) return 1 ;;
+            esac
+        fi
     fi
 
     # --- Network -------------------------------------------------------------
@@ -562,11 +639,18 @@ EOF
     fi
 
     # --- Proxy ---------------------------------------------------------------
-    _px_http=$(menu_dialog_input "HTTP proxy (leave empty to skip)" "${DEFAULT_PROXY_HTTP:-}") || return 1
-    _px_https=$(menu_dialog_input "HTTPS proxy (leave empty to skip)" "${DEFAULT_PROXY_HTTPS:-}") || return 1
-    _px_all=$(menu_dialog_input "All-protocol proxy (leave empty to skip)" "${DEFAULT_PROXY_ALL:-}") || return 1
-    _px_no=$(menu_dialog_input "No-proxy hosts, comma-separated (leave empty to skip)" "${DEFAULT_PROXY_NO:-}") || return 1
-    _px_github=$(menu_dialog_input "GitHub proxy mirror (leave empty to skip)" "${DEFAULT_PROXY_GITHUB:-}") || return 1
+    # One form for all five fields (each may be left empty).
+    _form=$(menu_dialog_form "Proxy settings (leave a field empty to skip it)" \
+        "HTTP proxy" "${DEFAULT_PROXY_HTTP:-}" \
+        "HTTPS proxy" "${DEFAULT_PROXY_HTTPS:-}" \
+        "All-protocol proxy" "${DEFAULT_PROXY_ALL:-}" \
+        "No-proxy hosts (a,b)" "${DEFAULT_PROXY_NO:-}" \
+        "GitHub proxy mirror" "${DEFAULT_PROXY_GITHUB:-}") || return 1
+    _px_http=$(menu_form_field "$_form" 1)
+    _px_https=$(menu_form_field "$_form" 2)
+    _px_all=$(menu_form_field "$_form" 3)
+    _px_no=$(menu_form_field "$_form" 4)
+    _px_github=$(menu_form_field "$_form" 5)
 
     # --- Full-wipe confirmation ---------------------------------------------
     if menu_yesno "Wipe ALL data on:\n\n  ID:     $_disk_id\n  Model:  $_disk_model\n  Serial: $_disk_serial\n  Size:   $_disk_size\n\nThis is irreversible. Continue?"; then

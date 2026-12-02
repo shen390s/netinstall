@@ -54,6 +54,11 @@
     { "category": "linux", "distro": "ubuntu", "version": "26.04", "argv": ["ubuntu", "26.04"] },
     { "category": "linux", "distro": "ubuntu", "version": "26.10", "argv": ["ubuntu", "26.10"] },
     { "category": "windows", "distro": "windows", "version": "any", "argv": ["windows", "--image-name", "<imageName>", "--lang", "<lang>"] },
+    { "category": "bsd", "distro": "freebsd", "version": "14.5", "argv": ["dd", "--img", "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64-ufs.raw.xz"] },
+    { "category": "bsd", "distro": "freebsd", "version": "15.1-zfs", "argv": ["dd", "--img", "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-zfs.raw.xz"] },
+    { "category": "bsd", "distro": "freebsd", "version": "15.1", "argv": ["dd", "--img", "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.raw.xz"] },
+    { "category": "bsd", "distro": "openbsd", "version": "8.0-installer", "argv": ["dd", "--img", "https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/miniroot80.img"] },
+    { "category": "bsd", "distro": "opnsense", "version": "26.7-nano", "firmware": "bios", "argv": ["dd", "--img", "https://pkg.opnsense.org/releases/26.7/OPNsense-26.7-nano-amd64.img.bz2"] },
     { "category": "dd", "distro": "dd", "version": "any", "argv": ["dd", "--img", "<img>"] }
   ]
 }

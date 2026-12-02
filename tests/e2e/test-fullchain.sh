@@ -20,11 +20,14 @@
 # Settings (env):
 #   E2E_FULL_CHAIN=1      enable the test
 #   E2E_FIRMWARE          firmware types to run (default "bios uefi")
-#   E2E_OS                final OS as "distro version" from os-catalog.json
-#                         (default "alpine 3.21"; e.g. "nixos 26.05")
+#   E2E_OS                final OS as "[category] distro version" from
+#                         os-catalog.json (default "alpine 3.21"; category
+#                         defaults to linux; e.g. "nixos 26.05",
+#                         "bsd freebsd 15.1")
 #   E2E_FINAL_MARKER      serial-console text that proves the final OS booted
 #                         (default "Welcome to <Distro>": Alpine, NixOS, ...)
 #   E2E_ALPINE_MIRROR     ALPINE_MIRROR for the test image (default: build default)
+#   E2E_BSD_MIRROR        BSD_MIRROR for the test image (bsd catalog images)
 #   E2E_PROXY_HTTP/HTTPS/ALL/NO/GITHUB  proxy written into the seed config
 #   E2E_TIMEOUT           seconds per firmware run (default 3600)
 #   E2E_OVMF_CODE + E2E_OVMF_VARS, or E2E_OVMF (combined image)  UEFI firmware
@@ -101,6 +104,8 @@ ovmf_args() { # <vars copy path>  -> prints qemu args, or fails
 
 # --- seed config (built with the menu's own emitter, so it tracks the schema) --
 set -- ${E2E_OS:-alpine 3.21}
+# "distro version" (category linux) or "category distro version".
+if [ "$#" -ge 3 ]; then OS_CAT=$1; shift; else OS_CAT=linux; fi
 OS_DISTRO=$1; OS_VERSION=${2:-}
 case "$OS_DISTRO" in
     nixos) _pretty=NixOS ;;
@@ -115,7 +120,7 @@ SEED="$WORK/seed.json"
     MENU_CONFIG_SCHEMA="$REPO_ROOT/stage0/payload/etc/netinstall/config.schema.json"
     . "$REPO_ROOT/stage0/payload/usr/local/sbin/menu"
     menu_config_emit /dev/vda "" "" 16G \
-        linux "$OS_DISTRO" "$OS_VERSION" "" "" "" \
+        "$OS_CAT" "$OS_DISTRO" "$OS_VERSION" "" "" "" \
         root e2e-test-pass "" 22 \
         dhcp "" "" "" \
         "${E2E_PROXY_HTTP:-}" "${E2E_PROXY_HTTPS:-}" "${E2E_PROXY_ALL:-}" "${E2E_PROXY_NO:-}" "${E2E_PROXY_GITHUB:-}" \
@@ -132,7 +137,7 @@ mkdir -p "$OUT"
 e2e_info "building the seeded test image (mirror: ${E2E_ALPINE_MIRROR:-default})"
 if ! BUILD_CONFIG=/dev/null OUT_DIR="$OUT" MODLOOP="$MODLOOP_IMG" \
         KERNEL_VERSION="$(e2e_kernel_version)" SEED_CONFIG="$SEED" \
-        ALPINE_MIRROR="${E2E_ALPINE_MIRROR:-}" \
+        ALPINE_MIRROR="${E2E_ALPINE_MIRROR:-}" BSD_MIRROR="${E2E_BSD_MIRROR:-}" \
         sh "$REPO_ROOT/build/build.sh" > "$WORK/build.log" 2>&1; then
     e2e_fail "build failed (tail of $WORK/build.log):"
     tail -n 20 "$WORK/build.log"

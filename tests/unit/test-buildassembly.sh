@@ -28,6 +28,10 @@ FAIL=0
 pass() { PASS=$((PASS + 1)); printf 'PASS: %s\n' "$1"; }
 fail() { FAIL=$((FAIL + 1)); printf 'FAIL: %s\n       %s\n' "$1" "$2"; }
 
+assert_eq() { # name expected actual
+    if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "expected [$2] got [$3]"; fi
+}
+
 assert_return_ok() { # name status
     if [ "$2" -eq 0 ]; then pass "$1"; else fail "$1" "expected status 0 got $2"; fi
 }
@@ -154,6 +158,23 @@ plan_s=$(SEED_CONFIG="$tmpdir/seed.json" build_assemble_plan 2>/dev/null)
 assert_contains "seed forwarded to the builder" "SEED_FILE='$tmpdir/seed.json'" "$plan_s"
 out=$(SEED_CONFIG="$tmpdir/missing.json" build_assemble_plan 2>/dev/null); st=$?
 assert_return_fail "unreadable seed rejected" "$st"
+
+# ---------------------------------------------------------------------------
+# BSD_MIRROR: catalog copy with bsd image hosts rewritten, passed to the builder.
+# ---------------------------------------------------------------------------
+assert_not_contains "no catalog override by default" "CATALOG_FILE=" "$plan"
+plan_b=$(BSD_MIRROR=https://mirror.example.cn build_assemble_plan 2>/dev/null)
+assert_contains "BSD_MIRROR forwards a catalog override" "CATALOG_FILE='$OUT_DIR/os-catalog.json'" "$plan_b"
+BSD_MIRROR=https://mirror.example.cn/ build_write_catalog "$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json" "$tmpdir/cat.json"
+cat_out=$(cat "$tmpdir/cat.json")
+assert_contains "freebsd rewritten" "https://mirror.example.cn/freebsd/releases/VM-IMAGES/15.1-RELEASE/" "$cat_out"
+assert_contains "openbsd rewritten" "https://mirror.example.cn/OpenBSD/8.0/amd64/miniroot80.img" "$cat_out"
+assert_contains "opnsense rewritten" "https://mirror.example.cn/opnsense/releases/26.7/OPNsense-26.7-nano-amd64.img.bz2" "$cat_out"
+assert_not_contains "no official bsd host left" "download.freebsd.org" "$cat_out"
+assert_eq "only the bsd URLs change" "$(grep -vc 'freebsd\|openbsd\|opnsense' "$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json")" \
+    "$(grep -vc 'freebsd\|openbsd\|opnsense' "$tmpdir/cat.json")"
+out=$(BSD_MIRROR='http://x/a b' build_assemble_plan 2>/dev/null); st=$?
+assert_return_fail "invalid BSD_MIRROR rejected" "$st"
 
 # ---------------------------------------------------------------------------
 # (4) fail closed on a missing input

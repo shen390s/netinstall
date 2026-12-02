@@ -47,3 +47,9 @@ DEFAULT_PROXY_GITHUB=''
 # Empty keeps https://dl-cdn.alpinelinux.org/alpine. Set a nearby mirror when
 # the CDN is slow from your network, e.g. http://mirror.nju.edu.cn/alpine
 ALPINE_MIRROR=''
+
+
+# Mirror base for the bsd catalog images (FreeBSD / OpenBSD / OPNsense), with
+# the standard layout <base>/freebsd/, <base>/OpenBSD/, <base>/opnsense/.
+# Empty keeps the projects' own servers. e.g. https://mirror.nju.edu.cn
+BSD_MIRROR=''
