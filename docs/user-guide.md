@@ -88,11 +88,16 @@ You pick the target disk from a list of detected disks, each shown as `model | s
 
 ### 2. Operating system
 
-You pick an OS from the catalog (`os-catalog.json`). The current catalog includes:
+You pick an OS from the catalog (`os-catalog.json`) in up to three steps:
 
-- **Linux**: Debian 12/13, Ubuntu 24.04 / 24.04-minimal / 22.04, Alpine 3.21/3.22, Rocky 9, CentOS 10, Fedora 45, Arch, openSUSE Tumbleweed.
-- **Windows**: Windows (any version) — you are then prompted for the image name (default `Windows 11 Pro`) and language (default `en-us`).
-- **dd**: a raw disk image — you are prompted for the image URL.
+1. **Type**: Linux, Windows, or Disk image (dd). Any new category added to the catalog appears here.
+2. **Distribution** (Linux only): one line per distribution with its available versions, for example `debian  versions: 9, 10, 11, 12, 13`.
+3. **Version**: the newest one is pre-selected.
+
+A step with a single choice is skipped: Windows and dd go straight to their prompts, and a distribution with one version (for example NixOS 26.05) skips the version list. In steps 2 and 3 the Cancel button reads **Back** and returns to the previous step with your last choice highlighted; Cancel on the first step aborts the menu.
+
+- **Windows**: you are then prompted for the image name (default `Windows 11 Pro`) and language (default `en-us`).
+- **dd**: a raw disk image; you are prompted for the image URL.
 
 Selecting something `reinstall` cannot install is rejected at the menu, before any write.
 

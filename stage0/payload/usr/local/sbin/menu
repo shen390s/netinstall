@@ -96,15 +96,102 @@ menu_catalog_list() {
         "$MENU_OS_CATALOG"
 }
 
-# menu_catalog_label <category> <distro> <version>
-# Human label for an OS menu entry. dd/windows use placeholder distro/version
-# values ("dd"/"any"), so show a description instead of "dd dd any".
-menu_catalog_label() {
+# menu_catalog_categories
+# Unique categories, in catalog order (first appearance).
+menu_catalog_categories() {
+    menu_catalog_list | cut -d'|' -f1 | awk '!seen[$0]++'
+}
+
+# menu_catalog_distros <category>
+# Unique distros of <category>, in catalog order.
+menu_catalog_distros() {
+    menu_catalog_list | awk -F'|' -v c="$1" '$1 == c && !seen[$2]++ { print $2 }'
+}
+
+# menu_catalog_versions <category> <distro>
+# Versions of <category>/<distro>, in catalog order (oldest first).
+menu_catalog_versions() {
+    menu_catalog_list | awk -F'|' -v c="$1" -v d="$2" '$1 == c && $2 == d { print $3 }'
+}
+
+# menu_category_label <category>
+# Top-level menu text for a category.
+menu_category_label() {
+    _n=$(menu_catalog_distros "$1" | wc -l | tr -d ' ')
     case "$1" in
-        dd)      printf 'dd - disk image from URL' ;;
-        windows) printf 'windows - pick edition and language' ;;
-        *)       printf '%s %s %s' "$1" "$2" "$3" ;;
+        linux)   printf 'Linux (%s distributions)' "$_n" ;;
+        windows) printf 'Windows (ISO image name + language)' ;;
+        dd)      printf 'Disk image (raw/compressed image from URL)' ;;
+        *)       printf '%s (%s)' "$1" "$_n" ;;
     esac
+}
+
+# menu_distro_label <category> <distro>
+# Second-level menu text: the available versions (dialog already shows the
+# distro name as the item tag).
+menu_distro_label() {
+    printf 'versions: %s' "$(menu_catalog_versions "$1" "$2" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')"
+}
+
+# menu_select_os
+# Three-level OS picker: category -> distro -> version, all from the catalog.
+# Levels with a single choice are skipped. On levels 2 and 3 the Cancel button
+# reads "Back" and returns to the previous level; Cancel/Esc on level 1 aborts.
+# Echoes `category|distro|version`. Needs dialog (TUI) and fd 3 (see menu_main).
+menu_select_os() {
+    _lvl=1; _sel_cat=''; _sel_distro=''
+    while :; do
+        case $_lvl in
+        1)
+            set --
+            for _c in $(menu_catalog_categories); do
+                set -- "$@" "$_c" "$(menu_category_label "$_c")"
+            done
+            if [ "$#" -eq 2 ]; then
+                # A single category is auto-selected; "Back" to it means abort.
+                [ "${_back1:-0}" = 1 ] && return 1
+                _sel_cat=$1
+            else
+                _sel_cat=$(menu_dialog_select "Select operating system type" "${_sel_cat:-}" "$@") || return 1
+            fi
+            _back1=0
+            _lvl=2
+            ;;
+        2)
+            set --
+            for _d in $(menu_catalog_distros "$_sel_cat"); do
+                set -- "$@" "$_d" "$(menu_distro_label "$_sel_cat" "$_d")"
+            done
+            if [ "$#" -eq 2 ]; then
+                _sel_distro=$1; _skip2=1
+            else
+                _skip2=0
+                _sel_distro=$(MENU_CANCEL_LABEL=Back menu_dialog_select \
+                    "Select $_sel_cat distribution" "${_sel_distro:-}" "$@") || { _lvl=1; _back1=1; continue; }
+            fi
+            _lvl=3
+            ;;
+        3)
+            set --
+            for _v in $(menu_catalog_versions "$_sel_cat" "$_sel_distro"); do
+                set -- "$@" "$_v" "$_sel_distro $_v"
+            done
+            if [ "$#" -eq 2 ]; then
+                printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$1"
+                return 0
+            fi
+            # Pre-highlight the newest version (last in catalog order).
+            _newest=$(menu_catalog_versions "$_sel_cat" "$_sel_distro" | tail -n 1)
+            if _v=$(MENU_CANCEL_LABEL=Back menu_dialog_select \
+                    "Select $_sel_distro version" "$_newest" "$@"); then
+                printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$_v"
+                return 0
+            fi
+            # Back: to the distro list, or to the categories if it was skipped.
+            if [ "$_skip2" = 1 ]; then _lvl=1; _back1=1; else _lvl=2; fi
+            ;;
+        esac
+    done
 }
 
 # ---------------------------------------------------------------------------
@@ -355,15 +442,15 @@ menu_dialog_input() {
 
 # menu_dialog_select <title> <default-tag> [tag item ...] — menu; echo the chosen
 # tag. A non-empty <default-tag> is pre-highlighted via dialog --default-item.
+# MENU_CANCEL_LABEL (env) relabels the Cancel button (e.g. "Back").
 menu_dialog_select() {
     _title=$1; _default=${2:-}
     shift 2
     _f="$MENU_TMPDIR/select"
-    if [ -n "$_default" ]; then
-        dialog --default-item "$_default" --menu "$_title" 0 0 0 "$@" 2>"$_f" >&3 || return 1
-    else
-        dialog --menu "$_title" 0 0 0 "$@" 2>"$_f" >&3 || return 1
-    fi
+    set -- --menu "$_title" 0 0 0 "$@"
+    [ -n "$_default" ] && set -- --default-item "$_default" "$@"
+    [ -n "${MENU_CANCEL_LABEL:-}" ] && set -- --cancel-label "$MENU_CANCEL_LABEL" "$@"
+    dialog "$@" 2>"$_f" >&3 || return 1
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
 }
 
@@ -428,16 +515,10 @@ EOF
     }
 
     # --- Operating system ----------------------------------------------------
-    set --
-    while IFS='|' read -r _cat _distro _ver; do
-        [ -n "$_cat" ] || continue
-        set -- "$@" "$_cat|$_distro|$_ver" "$(menu_catalog_label "$_cat" "$_distro" "$_ver")"
-    done <<EOF
-$(menu_catalog_list)
-EOF
-    [ "$#" -gt 0 ] || { echo "menu: OS catalog is empty" >&2; return 1; }
-
-    _os_choice=$(menu_dialog_select "Select operating system" "" "$@") || return 1
+    # Three levels: category -> distro -> version. A level with one choice is
+    # skipped; Cancel ("Back") on levels 2/3 returns to the previous level.
+    [ -n "$(menu_catalog_list)" ] || { echo "menu: OS catalog is empty" >&2; return 1; }
+    _os_choice=$(menu_select_os) || return 1
     _os_cat=${_os_choice%%|*}
     _os_rest=${_os_choice#*|}
     _os_distro=${_os_rest%%|*}

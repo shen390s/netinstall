@@ -318,6 +318,71 @@ assert_eq "unconfirmed wipe emits no config" "" "$(cat "$tmpout")"
 assert_eq "unconfirmed wipe sets guard" "unconfirmed" "$MENU_WIPE_GUARD"
 
 # ---------------------------------------------------------------------------
+# Multi-level OS picker: catalog helpers + navigation (dialog stubbed).
+# ---------------------------------------------------------------------------
+tmpdir_pick=$(mktemp -d) || exit 1
+trap 'rm -f "$tmpout"; rm -rf "$tmpdir_pick"' EXIT HUP INT TERM
+cats=$(menu_catalog_categories | tr '\n' ' ')
+assert_eq "catalog categories in catalog order" "linux windows dd " "$cats"
+distros=$(menu_catalog_distros linux)
+assert_contains "linux distros include debian" "debian" "$distros"
+assert_eq "linux distros are unique" "$(printf '%s\n' "$distros" | sort -u | wc -l)" "$(printf '%s\n' "$distros" | wc -l)"
+assert_not_contains "linux distros exclude windows" "windows" "$distros"
+assert_eq "windows has one distro" "windows" "$(menu_catalog_distros windows)"
+assert_eq "alpine versions oldest first" "3.21 3.22 3.23 3.24 " "$(menu_catalog_versions linux alpine | tr '\n' ' ')"
+assert_eq "distro label lists versions" "versions: 3.21, 3.22, 3.23, 3.24" "$(menu_distro_label linux alpine)"
+assert_contains "linux category label counts distros" "Linux (" "$(menu_category_label linux)"
+# Every picker result must be a real catalog entry.
+for t in $(menu_catalog_categories); do
+    for d in $(menu_catalog_distros "$t"); do
+        for v in $(menu_catalog_versions "$t" "$d"); do
+            menu_os_supported "$t" "$d" "$v" || fail "picker entry is in the catalog" "$t|$d|$v"
+        done
+    done
+done
+pass "every category/distro/version from the helpers is a catalog entry"
+
+# Stub dialog: replay answers from $PICK_ANSWERS (one per line; "BACK" = Cancel)
+# and record each dialog title + default to $PICK_LOG.
+PICK_ANSWERS="$tmpdir_pick/answers"; PICK_LOG="$tmpdir_pick/log"
+menu_dialog_select() {
+    _title=$1; _default=${2:-}
+    printf '%s|%s|%s\n' "$_title" "$_default" "${MENU_CANCEL_LABEL:-Cancel}" >> "$PICK_LOG"
+    _ans=$(sed -n 1p "$PICK_ANSWERS"); sed -i 1d "$PICK_ANSWERS"
+    [ "$_ans" = BACK ] && return 1
+    printf '%s\n' "$_ans"
+}
+pick() { # answers... -> echoes the picker result; status in $PICK_RC
+    : > "$PICK_LOG"; printf '%s\n' "$@" > "$PICK_ANSWERS"
+    PICK_OUT=$(menu_select_os); PICK_RC=$?
+}
+
+pick linux debian 12
+assert_eq "picker: linux -> debian -> 12" "linux|debian|12" "$PICK_OUT"
+assert_eq "picker: three dialogs shown" "3" "$(wc -l < "$PICK_LOG")"
+assert_contains "picker: level 3 pre-selects the newest version" "Select debian version|13|Back" "$(cat "$PICK_LOG")"
+assert_contains "picker: level 2 cancel reads Back" "Select linux distribution||Back" "$(cat "$PICK_LOG")"
+
+pick windows
+assert_eq "picker: windows skips distro + version" "windows|windows|any" "$PICK_OUT"
+assert_eq "picker: windows needs one dialog" "1" "$(wc -l < "$PICK_LOG")"
+
+pick linux nixos
+assert_eq "picker: single-version distro skips level 3" "linux|nixos|26.05" "$PICK_OUT"
+
+pick linux debian BACK alpine 3.22
+assert_eq "picker: Back from versions returns to distros" "linux|alpine|3.22" "$PICK_OUT"
+assert_contains "picker: distro list re-shown with the last choice highlighted" "Select linux distribution|debian|Back" "$(cat "$PICK_LOG")"
+
+pick linux BACK dd
+assert_eq "picker: Back from distros returns to categories" "dd|dd|any" "$PICK_OUT"
+assert_contains "picker: category list re-shown with the last choice highlighted" "Select operating system type|linux|Cancel" "$(cat "$PICK_LOG")"
+
+pick BACK
+assert_return_fail "picker: Cancel on the category list aborts" "$PICK_RC"
+assert_eq "picker: abort emits nothing" "" "$PICK_OUT"
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
