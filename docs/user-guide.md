@@ -86,7 +86,7 @@ Once the stage0 image finishes loading, it presents a `dialog` text menu over th
 
 ### 1. Target disk
 
-You pick the target disk from a list of detected disks, each shown as `model | serial | size`. The menu records the disk's stable `/dev/disk/by-id/...` identifier plus its model, serial, and size. A final confirmation re-displays that identity (ID, model, serial, size) and requires you to accept that **all data on the disk will be erased**. If you decline, nothing is written.
+With several disks, you pick the target from a radio list, each shown as `model | serial | size` (fields a disk lacks, such as a virtio disk's model and serial, are left out). With a single disk it is selected automatically. The menu records the disk's stable `/dev/disk/by-id/...` identifier plus its model, serial, and size. A final confirmation re-displays that identity (ID, model, serial, size) and requires you to accept that **all data on the disk will be erased**. If you decline, nothing is written.
 
 ### 2. Operating system
 
@@ -111,11 +111,11 @@ Selecting something `reinstall` cannot install is rejected at the menu, before a
 
 ### 3. Credentials
 
-Login credentials for the **final installed OS** (they map to `reinstall` flags `--username`, `--password`, `--ssh-key`, `--ssh-port`). One form holds the **username**, **password**, **SSH public key** and **SSH port** (default `22`), pre-filled from the build defaults. Any field may be left empty.
+Login credentials for the **final installed OS** (they map to `reinstall` flags `--username`, `--password`, `--ssh-key`, `--ssh-port`).
 
-`reinstall` accepts a password **or** an SSH key, never both. If you fill in both, the menu warns you and asks which one the new OS should use (the key is pre-selected).
+`reinstall` accepts a password **or** an SSH key, never both, so you first choose the **login method** in a radio list (SSH key is pre-selected when the build has a default key, otherwise password). A single form then asks for the **username**, the **SSH public key** or the **password** (only the one you chose), and the **SSH port** (default `22`), pre-filled from the build defaults.
 
-For **Windows**, the form has no SSH key field and the password is required: `reinstall` sets the Windows account password and does not support SSH keys. The form is shown again until a password is entered.
+For **Windows**, there is no method choice: the form asks for username, password and SSH port, and the password is required, because `reinstall` sets the Windows account password and does not support SSH keys. The form is shown again until a password is entered.
 
 For **dd** and **BSD** images, the credentials only give access to `reinstall`'s temporary installer (for example over SSH while the image is written).
 

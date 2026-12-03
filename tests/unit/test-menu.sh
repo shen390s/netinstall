@@ -440,6 +440,26 @@ EOF
 PATH="$fakebin_form:$PATH" menu_dialog_form "Title" "User" "root" >/dev/null
 assert_return_fail "form Cancel returns non-zero" "$?"
 
+# menu_dialog_radiolist: default tag starts "on", others "off"; echoes the tag.
+cat > "$fakebin_form/dialog" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > "$FORM_ARGV"
+# Answer with the tag that is "on" (like pressing OK without moving).
+shift 5
+while [ "$#" -ge 3 ]; do [ "$3" = on ] && printf '%s\n' "$1" >&2; shift 3; done
+EOF
+chmod +x "$fakebin_form/dialog"
+out=$(PATH="$fakebin_form:$PATH" menu_dialog_radiolist "Login" password key "SSH public key" password "Pass word")
+assert_eq "radiolist returns the default tag" "password" "$out"
+assert_eq "radiolist marks only the default on" "key SSH public key off password Pass word on " \
+    "$(sed -n '6,$p' "$FORM_ARGV" | tr '\n' ' ')"
+assert_eq "radiolist uses dialog --radiolist" "--radiolist" "$(sed -n 1p "$FORM_ARGV")"
+out=$(PATH="$fakebin_form:$PATH" menu_dialog_radiolist "Disk" "" /dev/sda "a | 1 | 1G" /dev/sdb "b | 2 | 2G")
+assert_eq "radiolist defaults to the first tag" "/dev/sda" "$out"
+printf '#!/bin/sh\nexit 1\n' > "$fakebin_form/dialog"
+PATH="$fakebin_form:$PATH" menu_dialog_radiolist "Disk" "" a b >/dev/null
+assert_return_fail "radiolist Cancel returns non-zero" "$?"
+
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------

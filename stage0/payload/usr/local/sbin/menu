@@ -490,6 +490,27 @@ menu_form_field() {
     printf '%s\n' "$1" | sed -n "${2}p" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
 }
 
+# menu_dialog_radiolist <title> <default-tag> [tag item ...]
+# Radio list (exactly one choice); echo the chosen tag. <default-tag> starts
+# selected (the first tag when empty).
+menu_dialog_radiolist() {
+    _title=$1; _default=${2:-}
+    shift 2
+    _f="$MENU_TMPDIR/radio"
+    [ -n "$_default" ] || _default=$1
+    _cmd="dialog --radiolist \"\$_title\" 0 0 0"
+    _i=1
+    while [ "$#" -ge 2 ]; do
+        eval "_rt_$_i=\$1; _ri_$_i=\$2"
+        if [ "$1" = "$_default" ]; then _on=on; else _on=off; fi
+        _cmd="$_cmd \"\$_rt_$_i\" \"\$_ri_$_i\" $_on"
+        _i=$((_i + 1))
+        shift 2
+    done
+    eval "$_cmd" 2>"$_f" >&3 || return 1
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' "$_f"
+}
+
 # menu_dialog_select <title> <default-tag> [tag item ...] — menu; echo the chosen
 # tag. A non-empty <default-tag> is pre-highlighted via dialog --default-item.
 # MENU_CANCEL_LABEL (env) relabels the Cancel button (e.g. "Back").
@@ -546,13 +567,22 @@ menu_main() {
         [ -n "$_name" ] || continue
         _id=$(disk_resolve_by_id "$_name") || _id="/dev/$_name"
         printf '%s|%s|%s|%s\n' "$_id" "$_model" "$_serial" "$_size" >> "$_disk_file"
-        set -- "$@" "$_id" "$_model | $_serial | $_size"
+        # Label: model | serial | size, leaving out fields the disk lacks
+        # (virtio disks have no model/serial).
+        _label=$(printf '%s\n%s\n%s\n' "$_model" "$_serial" "$_size" | awk 'NF { printf "%s%s", (n++ ? " | " : ""), $0 }')
+        set -- "$@" "$_id" "$_label"
     done <<EOF
 $(disk_list)
 EOF
     [ "$#" -gt 0 ] || { echo "menu: no disks found; aborting to rescue" >&2; return 1; }
 
-    _chosen=$(menu_dialog_select "Select target disk (model | serial | size)" "" "$@") || return 1
+    # One disk: take it (the wipe confirmation still shows its identity before
+    # anything is written). Several: radio list.
+    if [ "$#" -eq 2 ]; then
+        _chosen=$1
+    else
+        _chosen=$(menu_dialog_radiolist "Select the target disk (model | serial | size). It will be WIPED." "" "$@") || return 1
+    fi
     IFS='|' read -r _disk_id _disk_model _disk_serial _disk_size <<EOF
 $(grep -F "$_chosen|" "$_disk_file" | head -n 1)
 EOF
@@ -586,10 +616,10 @@ EOF
     esac
 
     # --- Credentials ---------------------------------------------------------
-    # One form. reinstall.sh takes a password OR an SSH key, never both. Windows
-    # uses only the password (for its account), so its form has no key field and
-    # the password is required; for other OSes, when both are set, the operator
-    # picks one.
+    # reinstall.sh takes a password OR an SSH key, never both. Windows uses only
+    # the password (for its account), so its form has no key field and the
+    # password is required. Other OSes pick the login method first (radio list)
+    # and then fill in only that field.
     if [ "$_os_cat" = windows ]; then
         _ssh_key=''
         _f_user=${DEFAULT_USERNAME:-}; _f_pass=${DEFAULT_PASSWORD:-}; _f_port=${DEFAULT_SSH_PORT:-22}
@@ -604,23 +634,30 @@ EOF
             _f_user=$_user; _f_pass=''; _f_port=$_ssh_port
         done
     else
-        _form=$(menu_dialog_form "Credentials (set a password OR an SSH key; leave others empty)" \
-            "Username" "${DEFAULT_USERNAME:-}" \
-            "Password" "${DEFAULT_PASSWORD:-}" \
-            "SSH public key" "${DEFAULT_SSH_KEY:-}" \
-            "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
-        _user=$(menu_form_field "$_form" 1)
-        _pass=$(menu_form_field "$_form" 2)
-        _ssh_key=$(menu_form_field "$_form" 3)
-        _ssh_port=$(menu_form_field "$_form" 4)
-        if [ -n "$_pass" ] && [ -n "$_ssh_key" ]; then
-            case "$(menu_dialog_select "Both a password and an SSH key are set, but reinstall.sh accepts only one. Which one should the new OS use?" key \
-                key "SSH public key (the password is not set)" \
-                password "Password (the SSH key is not installed)")" in
-                password) _ssh_key='' ;;
-                key) _pass='' ;;
-                *) return 1 ;;
-            esac
+        # Pick the login method first (radio list), then fill in only that
+        # field: reinstall.sh accepts a password OR an SSH key, never both.
+        if [ -n "${DEFAULT_SSH_KEY:-}" ] || [ -z "${DEFAULT_PASSWORD:-}" ]; then _m_def=key; else _m_def=password; fi
+        _method=$(menu_dialog_radiolist "Login method for the new OS (reinstall.sh accepts only one)" "$_m_def" \
+            key "SSH public key" \
+            password "Password") || return 1
+        if [ "$_method" = password ]; then
+            _ssh_key=''
+            _form=$(menu_dialog_form "Credentials (password login)" \
+                "Username" "${DEFAULT_USERNAME:-}" \
+                "Password" "${DEFAULT_PASSWORD:-}" \
+                "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
+            _user=$(menu_form_field "$_form" 1)
+            _pass=$(menu_form_field "$_form" 2)
+            _ssh_port=$(menu_form_field "$_form" 3)
+        else
+            _pass=''
+            _form=$(menu_dialog_form "Credentials (SSH key login)" \
+                "Username" "${DEFAULT_USERNAME:-}" \
+                "SSH public key" "${DEFAULT_SSH_KEY:-}" \
+                "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
+            _user=$(menu_form_field "$_form" 1)
+            _ssh_key=$(menu_form_field "$_form" 2)
+            _ssh_port=$(menu_form_field "$_form" 3)
         fi
     fi
 
