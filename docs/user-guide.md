@@ -96,7 +96,7 @@ You pick an OS from the catalog (`os-catalog.json`) in up to three steps:
 2. **Distribution** (Linux only): one line per distribution with its available versions, for example `debian  versions: 9, 10, 11, 12, 13`.
 3. **Version**: the newest one is pre-selected.
 
-A step with a single choice is skipped: Windows and dd go straight to their prompts, and a distribution with one version (for example NixOS 26.05) skips the version list. In steps 2 and 3 the Cancel button reads **Back** and returns to the previous step with your last choice highlighted; Cancel on the first step aborts the menu.
+A step with a single choice is skipped: Windows and dd go straight to their prompts, and a distribution with one version (for example NixOS 26.05) skips the version list. Every step has **OK**, **Back** and **Cancel** buttons. In steps 2 and 3, Back returns to the previous step with your last choice highlighted. Cancel (or Esc) aborts the menu from any step; step 1 has no Back button.
 
 - **Windows**: you are then prompted for the image name (default `Windows 11 Pro`) and language (default `en-us`).
 - **BSD**: ready-made disk images written with `reinstall`'s `dd` mode, at the most recent releases when this catalog was last updated:

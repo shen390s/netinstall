@@ -367,14 +367,15 @@ for t in $(menu_catalog_categories); do
 done
 pass "every category/distro/version from the helpers is a catalog entry"
 
-# Stub dialog: replay answers from $PICK_ANSWERS (one per line; "BACK" = Cancel)
+# Stub dialog: replay answers from $PICK_ANSWERS (one per line; BACK = rc 3, CANCEL = rc 1)
 # and record each dialog title + default to $PICK_LOG.
 PICK_ANSWERS="$tmpdir_pick/answers"; PICK_LOG="$tmpdir_pick/log"
 menu_dialog_select() {
     _title=$1; _default=${2:-}
-    printf '%s|%s|%s\n' "$_title" "$_default" "${MENU_CANCEL_LABEL:-Cancel}" >> "$PICK_LOG"
+    printf '%s|%s|%s\n' "$_title" "$_default" "${MENU_BACK:-0}" >> "$PICK_LOG"
     _ans=$(sed -n 1p "$PICK_ANSWERS"); sed -i 1d "$PICK_ANSWERS"
-    [ "$_ans" = BACK ] && return 1
+    [ "$_ans" = BACK ] && return 3
+    [ "$_ans" = CANCEL ] && return 1
     printf '%s\n' "$_ans"
 }
 pick() { # answers... -> echoes the picker result; status in $PICK_RC
@@ -385,8 +386,8 @@ pick() { # answers... -> echoes the picker result; status in $PICK_RC
 pick linux debian 12
 assert_eq "picker: linux -> debian -> 12" "linux|debian|12" "$PICK_OUT"
 assert_eq "picker: three dialogs shown" "3" "$(wc -l < "$PICK_LOG")"
-assert_contains "picker: level 3 pre-selects the newest version" "Select debian version|13|Back" "$(cat "$PICK_LOG")"
-assert_contains "picker: level 2 cancel reads Back" "Select linux distribution||Back" "$(cat "$PICK_LOG")"
+assert_contains "picker: level 3 pre-selects the newest version" "Select debian version|13|1" "$(cat "$PICK_LOG")"
+assert_contains "picker: level 2 has a Back button" "Select linux distribution||1" "$(cat "$PICK_LOG")"
 
 pick windows
 assert_eq "picker: windows skips distro + version" "windows|windows|any" "$PICK_OUT"
@@ -397,13 +398,19 @@ assert_eq "picker: single-version distro skips level 3" "linux|nixos|26.05" "$PI
 
 pick linux debian BACK alpine 3.22
 assert_eq "picker: Back from versions returns to distros" "linux|alpine|3.22" "$PICK_OUT"
-assert_contains "picker: distro list re-shown with the last choice highlighted" "Select linux distribution|debian|Back" "$(cat "$PICK_LOG")"
+assert_contains "picker: distro list re-shown with the last choice highlighted" "Select linux distribution|debian|1" "$(cat "$PICK_LOG")"
 
 pick linux BACK dd
 assert_eq "picker: Back from distros returns to categories" "dd|dd|any" "$PICK_OUT"
-assert_contains "picker: category list re-shown with the last choice highlighted" "Select operating system type|linux|Cancel" "$(cat "$PICK_LOG")"
+assert_contains "picker: category list re-shown with the last choice highlighted" "Select operating system type|linux|0" "$(cat "$PICK_LOG")"
 
+pick linux CANCEL
+assert_return_fail "picker: Cancel on the distro list aborts" "$PICK_RC"
+pick linux debian CANCEL
+assert_return_fail "picker: Cancel on the version list aborts" "$PICK_RC"
 pick BACK
+assert_return_fail "picker: Back on the category list aborts" "$PICK_RC"
+pick CANCEL
 assert_return_fail "picker: Cancel on the category list aborts" "$PICK_RC"
 assert_eq "picker: abort emits nothing" "" "$PICK_OUT"
 

@@ -145,8 +145,9 @@ menu_distro_label() {
 
 # menu_select_os
 # Three-level OS picker: category -> distro -> version, all from the catalog.
-# Levels with a single choice are skipped. On levels 2 and 3 the Cancel button
-# reads "Back" and returns to the previous level; Cancel/Esc on level 1 aborts.
+# Levels with a single choice are skipped. Levels 2 and 3 show OK / Back /
+# Cancel: Back returns to the previous level, Cancel (or Esc) aborts the menu,
+# as Cancel on level 1 does.
 # Echoes `category|distro|version`. Needs dialog (TUI) and fd 3 (see menu_main).
 menu_select_os() {
     _lvl=1; _sel_cat=''; _sel_distro=''
@@ -176,8 +177,13 @@ menu_select_os() {
                 _sel_distro=$1; _skip2=1
             else
                 _skip2=0
-                _sel_distro=$(MENU_CANCEL_LABEL=Back menu_dialog_select \
-                    "Select $_sel_cat distribution" "${_sel_distro:-}" "$@") || { _lvl=1; _back1=1; continue; }
+                _sel_distro=$(MENU_BACK=1 menu_dialog_select \
+                    "Select $_sel_cat distribution" "${_sel_distro:-}" "$@")
+                case $? in
+                    0) ;;
+                    3) _lvl=1; _back1=1; continue ;;   # Back
+                    *) return 1 ;;                     # Cancel / Esc
+                esac
             fi
             _lvl=3
             ;;
@@ -192,11 +198,12 @@ menu_select_os() {
             fi
             # Pre-highlight the newest version (last in catalog order).
             _newest=$(menu_catalog_versions "$_sel_cat" "$_sel_distro" | tail -n 1)
-            if _v=$(MENU_CANCEL_LABEL=Back menu_dialog_select \
-                    "Select $_sel_distro version" "$_newest" "$@"); then
-                printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$_v"
-                return 0
-            fi
+            _v=$(MENU_BACK=1 menu_dialog_select "Select $_sel_distro version" "$_newest" "$@")
+            case $? in
+                0) printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$_v"; return 0 ;;
+                3) ;;                                  # Back (below)
+                *) return 1 ;;                         # Cancel / Esc
+            esac
             # Back: to the distro list, or to the categories if it was skipped.
             if [ "$_skip2" = 1 ]; then _lvl=1; _back1=1; else _lvl=2; fi
             ;;
@@ -513,7 +520,8 @@ menu_dialog_radiolist() {
 
 # menu_dialog_select <title> <default-tag> [tag item ...] — menu; echo the chosen
 # tag. A non-empty <default-tag> is pre-highlighted via dialog --default-item.
-# MENU_CANCEL_LABEL (env) relabels the Cancel button (e.g. "Back").
+# MENU_CANCEL_LABEL (env) relabels the Cancel button. MENU_BACK=1 (env) adds a
+# "Back" button next to OK and Cancel; it returns status 3 (Cancel/Esc: 1).
 menu_dialog_select() {
     _title=$1; _default=${2:-}
     shift 2
@@ -521,7 +529,14 @@ menu_dialog_select() {
     set -- --menu "$_title" 0 0 0 "$@"
     [ -n "$_default" ] && set -- --default-item "$_default" "$@"
     [ -n "${MENU_CANCEL_LABEL:-}" ] && set -- --cancel-label "$MENU_CANCEL_LABEL" "$@"
-    dialog "$@" 2>"$_f" >&3 || return 1
+    [ "${MENU_BACK:-0}" = 1 ] && set -- --extra-button --extra-label Back "$@"
+    dialog "$@" 2>"$_f" >&3
+    _rc=$?
+    case $_rc in
+        0) ;;
+        3) [ "${MENU_BACK:-0}" = 1 ] && return 3; return 1 ;;
+        *) return 1 ;;
+    esac
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
 }
 
