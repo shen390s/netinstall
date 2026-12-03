@@ -155,21 +155,29 @@ for _c in dd blockdev mdev; do
     chmod +x "$fakebin/$_c"
 done
 fakesys=$(mktemp -d) || exit 1
-mkdir -p "$fakesys/sda/sda1" "$fakesys/sda/sda2" "$fakesys/sda/sda3" "$fakesys/sda/queue"
+# FreeBSD's layout: a 121-sector freebsd-boot partition first, then ESP/swap/root.
+mkdir -p "$fakesys/sda/sda1" "$fakesys/sda/sda2" "$fakesys/sda/sda3" "$fakesys/sda/sda4" "$fakesys/sda/queue"
 echo 33554432 > "$fakesys/sda/size"
-for _p in 1 2 3; do echo "$_p" > "$fakesys/sda/sda$_p/partition"; done
+for _p in 1 2 3 4; do echo "$_p" > "$fakesys/sda/sda$_p/partition"; done
+echo 121 > "$fakesys/sda/sda1/size"
+echo 66584 > "$fakesys/sda/sda2/size"
+echo 2097152 > "$fakesys/sda/sda3/size"
+echo 31390501 > "$fakesys/sda/sda4/size"
 export DISK_PREP_SYSFS="$fakesys"
 
 # --- wipe plan (pure) -------------------------------------------------------
 wipe=$(disk_prep_wipe_plan sda "$fakesys"); st=$?
 assert_return_ok "wipe plan returns 0" "$st"
-wipe_expected='dd if=/dev/zero of=/dev/sda1 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+wipe_expected='dd if=/dev/zero of=/dev/sda1 bs=512 count=121 conv=notrunc,fsync 2>/dev/null
 dd if=/dev/zero of=/dev/sda2 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
 dd if=/dev/zero of=/dev/sda3 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of=/dev/sda4 bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
 dd if=/dev/zero of=/dev/sda bs=512 count=2048 conv=notrunc,fsync 2>/dev/null
 dd if=/dev/zero of=/dev/sda bs=512 seek=33552384 count=2048 conv=notrunc,fsync 2>/dev/null
 blockdev --rereadpt /dev/sda 2>/dev/null || true'
-assert_eq "wipe plan zeroes partitions, disk head and backup GPT tail" "$wipe_expected" "$wipe"
+assert_eq "wipe plan zeroes partitions (capped at their size), disk head and backup GPT tail" "$wipe_expected" "$wipe"
+assert_contains "a partition smaller than 1 MiB is zeroed only to its end (no dd past it)" \
+    "of=/dev/sda1 bs=512 count=121 " "$wipe"
 assert_not_contains "wipe plan skips non-partition sysfs entries" "/dev/queue" "$wipe"
 wipe=$(disk_prep_wipe_plan nosuch "$fakesys" 2>/dev/null); st=$?
 assert_return_fail "wipe plan refuses an unknown device" "$st"
@@ -216,6 +224,16 @@ assert_contains "non-dry-run pins grub default to stage1" \
 disk_prep_run "$WRONG_ID" bios "$tmpdir" > /dev/null 2>&1; st=$?
 assert_return_fail "guard failure returns non-zero" "$st"
 assert_eq "guard failure wipes nothing" "" "$(cat "$fakelog")"
+
+# A failing wipe step (dd error) stops before setup-disk and says so.
+cp "$fakebin/dd" "$tmpdir/dd.ok"
+printf '#!/bin/sh\nprintf "%%s\\n" "dd $*" >> "$FAKE_LOG"\nexit 1\n' > "$fakebin/dd"
+: > "$fakelog"
+disk_prep_run "$GOOD_ID" bios "$tmpdir" > /dev/null 2>"$tmpdir/wipefail.err"; st=$?
+assert_return_fail "failed wipe returns non-zero" "$st"
+assert_not_contains "failed wipe never runs setup-disk" "setup-disk" "$(cat "$fakelog")"
+assert_contains "failed wipe is reported" "wiping /dev/sda failed" "$(cat "$tmpdir/wipefail.err")"
+cp "$tmpdir/dd.ok" "$fakebin/dd"
 
 rm -rf "$tmpdir" "$fakebin" "$remount_root" "$fakesys"
 

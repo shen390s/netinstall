@@ -208,6 +208,9 @@ stage0_reboot() {
     # signals init (PID 1) to run the shutdown sequence; in this minimal netboot
     # system that sequence can end with init exiting, which panics the kernel
     # with "Attempted to kill init!".
+    # Flush first: stage1-install has just written into the mounted stage1
+    # root, and -f skips the sync a normal shutdown would do.
+    sync
     "$STAGE0_REBOOT" -f
 }
 

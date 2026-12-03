@@ -195,7 +195,13 @@ disk_prep_wipe_plan() {
 
     for _p in "$_sys/$_dev"/*; do
         [ -f "$_p/partition" ] || continue
-        printf 'dd if=/dev/zero of=/dev/%s bs=512 count=2048 conv=notrunc,fsync 2>/dev/null\n' "${_p##*/}"
+        # At most the partition's own size: tiny partitions exist (FreeBSD's
+        # 121-sector freebsd-boot, GPT BIOS-boot), and dd past their end fails.
+        _ps=$(cat "$_p/size" 2>/dev/null)
+        case "$_ps" in ''|*[!0-9]*) _ps=2048 ;; esac
+        [ "$_ps" -gt 0 ] || continue
+        [ "$_ps" -lt 2048 ] || _ps=2048
+        printf 'dd if=/dev/zero of=/dev/%s bs=512 count=%s conv=notrunc,fsync 2>/dev/null\n' "${_p##*/}" "$_ps"
     done
     printf 'dd if=/dev/zero of=/dev/%s bs=512 count=2048 conv=notrunc,fsync 2>/dev/null\n' "$_dev"
     printf 'dd if=/dev/zero of=/dev/%s bs=512 seek=%s count=2048 conv=notrunc,fsync 2>/dev/null\n' "$_dev" "$((_sz - 2048))"
@@ -227,10 +233,17 @@ disk_prep_run() {
     if [ "${DRY_RUN:-0}" = 1 ]; then
         return 0
     fi
-    printf '%s\n' "$_wipe" | sh -e || return $?
+    printf '%s\n' "$_wipe" | sh -e || {
+        echo "disk-prep: wiping /dev/$_wdev failed (a dd above did not complete); not partitioning" >&2
+        return 1
+    }
     # Let mdev drop the device nodes of the erased partitions.
     mdev -s 2>/dev/null || true
-    printf '%s\n' "$_plan" | sh -e || return $?
+    printf '%s\n' "$_plan" | sh -e || {
+        _st=$?
+        echo "disk-prep: setup-disk failed (status $_st)" >&2
+        return "$_st"
+    }
     disk_prep_remount "$1"
 }
 

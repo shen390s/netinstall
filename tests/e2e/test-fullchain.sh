@@ -30,6 +30,8 @@
 #   E2E_BSD_MIRROR        BSD_MIRROR for the test image (bsd catalog images)
 #   E2E_PROXY_HTTP/HTTPS/ALL/NO/GITHUB  proxy written into the seed config
 #   E2E_TIMEOUT           seconds per firmware run (default 3600)
+#   E2E_DISK_IMAGE        start from a copy of this disk image (e.g. a disk with
+#                         an installed OS) instead of the dirty-GPT fixture
 #   E2E_OVMF_CODE + E2E_OVMF_VARS, or E2E_OVMF (combined image)  UEFI firmware
 #   E2E_KEEP=1            keep the work dir (logs, disk images) for debugging
 #
@@ -174,12 +176,22 @@ run_chain() {
     _fw=$1
     _disk="$WORK/disk-$_fw.img"
     _log="$WORK/serial-$_fw.log"
-    if ! make_dirty_disk "$_disk"; then
-        e2e_fail "[$_fw] could not build the dirty disk"
-        return 1
+    if [ -n "${E2E_DISK_IMAGE:-}" ]; then
+        # Start from a given disk (e.g. a previously installed OS) instead of
+        # the generated dirty-GPT fixture. The image itself is never modified.
+        cp --sparse=always "$E2E_DISK_IMAGE" "$_disk" 2>/dev/null || cp "$E2E_DISK_IMAGE" "$_disk" || {
+            e2e_fail "[$_fw] could not copy E2E_DISK_IMAGE $E2E_DISK_IMAGE"
+            return 1
+        }
+        e2e_info "[$_fw] starting from disk image $E2E_DISK_IMAGE: $(sfdisk -d "$_disk" 2>/dev/null | grep -c 'start=') partitions"
+    else
+        if ! make_dirty_disk "$_disk"; then
+            e2e_fail "[$_fw] could not build the dirty disk"
+            return 1
+        fi
+        _tail_gpt=$(tail -c 1048576 "$_disk" | grep -ac 'EFI PART')
+        e2e_assert_contains "[$_fw] fixture keeps a stale backup GPT" "1" "$_tail_gpt"
     fi
-    _tail_gpt=$(tail -c 1048576 "$_disk" | grep -ac 'EFI PART')
-    e2e_assert_contains "[$_fw] fixture keeps a stale backup GPT" "1" "$_tail_gpt"
 
     _fwargs=''
     if [ "$_fw" = uefi ]; then
@@ -194,20 +206,51 @@ run_chain() {
         _fwargs="-machine q35 $_fwargs"
     fi
 
-    e2e_info "[$_fw] booting (timeout ${E2E_TIMEOUT:-3600}s, serial log: $_log)"
-    # shellcheck disable=SC2086
-    qemu-system-x86_64 -enable-kvm -cpu host -m 3072 -smp 2 \
-        -display none -monitor none -serial "file:$_log" \
-        $_fwargs \
-        -drive file="$ISO",media=cdrom,readonly=on,if=none,id=cd -device ide-cd,drive=cd,bootindex=2 \
-        -drive file="$_disk",format=raw,if=none,id=hd -device virtio-blk-pci,drive=hd,bootindex=1 \
-        -nic user,model=virtio-net-pci > "$WORK/qemu-$_fw.out" 2>&1 &
-    QEMU_PID=$!
+    # A blank disk falls through to the CD. A disk that already boots an OS
+    # (E2E_DISK_IMAGE) is run in two QEMU processes, like an operator booting
+    # the ISO once: phase 1 boots the CD with -no-reboot (QEMU exits when stage0
+    # reboots), phase 2 boots the disk alone. Both append to the same serial log.
+    # (-boot once=d is ignored by OVMF; ejecting the CD in a live VM left the
+    # reboot hanging.)
+    _cd="-drive file=$ISO,media=cdrom,readonly=on,if=none,id=cd -device ide-cd,drive=cd"
+    _hd="-drive file=$_disk,format=raw,if=none,id=hd -device virtio-blk-pci,drive=hd"
+    : > "$_log"
+    start_vm() { # extra qemu args...
+        # shellcheck disable=SC2086
+        qemu-system-x86_64 -enable-kvm -cpu host -m 3072 -smp 2 \
+            -display none -monitor none \
+            -chardev file,id=ser0,path="$_log",append=on -serial chardev:ser0 \
+            $_fwargs "$@" \
+            -nic user,model=virtio-net-pci >> "$WORK/qemu-$_fw.out" 2>&1 &
+        QEMU_PID=$!
+    }
+    _phase=1
+    if [ -n "${E2E_DISK_IMAGE:-}" ]; then
+        e2e_info "[$_fw] phase 1: boot the CD (stage0) with -no-reboot; serial log: $_log"
+        # shellcheck disable=SC2086
+        start_vm -no-reboot $_cd,bootindex=1 $_hd,bootindex=2
+    else
+        _phase=0
+        e2e_info "[$_fw] booting (timeout ${E2E_TIMEOUT:-3600}s, serial log: $_log)"
+        # shellcheck disable=SC2086
+        start_vm $_cd,bootindex=2 $_hd,bootindex=1
+    fi
 
     _result=timeout
     _i=0
     while [ "$_i" -lt "${E2E_TIMEOUT:-3600}" ]; do
-        if ! kill -0 "$QEMU_PID" 2>/dev/null; then _result=qemu-exited; break; fi
+        if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            wait "$QEMU_PID" 2>/dev/null
+            if [ "$_phase" = 1 ]; then
+                # stage0 rebooted: continue from the disk only.
+                _phase=2
+                e2e_info "[$_fw] phase 2: stage0 rebooted; booting the disk"
+                # shellcheck disable=SC2086
+                start_vm $_hd,bootindex=1
+                continue
+            fi
+            _result=qemu-exited; break
+        fi
         if grep -aqF "$FINAL_MARKER" "$_log" 2>/dev/null; then _result=final-os; break; fi
         if grep -aqE '=== (disk-prep|stage1-install) exit status [1-9]|reinstall.sh failed|not rebooting|entering rescue' "$_log" 2>/dev/null; then
             _result=failed; break
