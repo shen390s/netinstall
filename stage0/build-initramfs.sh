@@ -66,6 +66,7 @@ $_p/etc/netinstall/config.schema.json /etc/netinstall/config.schema.json
 $_p/etc/netinstall/os-catalog.json /etc/netinstall/os-catalog.json
 $_p/etc/netinstall/defaults.conf /etc/netinstall/defaults.conf
 $_p/etc/netinstall/seeds/opnsense/user-data.in /etc/netinstall/seeds/opnsense/user-data.in
+$_p/etc/netinstall/seeds/opnsense/convert.sh.in /etc/netinstall/seeds/opnsense/convert.sh.in
 $_p/etc/netinstall/seeds/opnsense/meta-data.in /etc/netinstall/seeds/opnsense/meta-data.in
 $_p/etc/inittab /etc/inittab
 $_b/reinstall.sh /reinstall/reinstall.sh

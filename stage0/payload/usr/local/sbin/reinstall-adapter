@@ -144,12 +144,20 @@ adapter_render_seed() {
     _e_site=$(adapter_sed_escape "${_sarg%/}")
     _e_env=$(adapter_sed_escape "$_penv")
     _sdir=$(mktemp -d "${ADAPTER_SEED_OUT}.XXXXXX") || return 1
-    for _f in user-data meta-data; do
+    for _f in user-data meta-data convert.sh; do
+        [ -r "$_stpl/$_f.in" ] || continue
         sed -e "s|@OPNSENSE_RELEASE@|$_e_rel|g" \
             -e "s|@PACKAGESITE@|$_e_site|g" \
             -e "s|@PROXY_ENV@|$_e_env|g" \
             "$_stpl/$_f.in" > "$_sdir/$_f" || return 1
     done
+    # A convert.sh template is embedded base64 in the #cloud-config user-data
+    # (write_files), so it needs no YAML escaping. Only the seed files stay.
+    if [ -f "$_sdir/convert.sh" ]; then
+        _b64=$(base64 < "$_sdir/convert.sh" | tr -d '\n') || return 1
+        sed -i "s|@CONVERT_B64@|$_b64|" "$_sdir/user-data" || return 1
+        rm -f "$_sdir/convert.sh"
+    fi
     printf '%s\n' "$_sdir"
 }
 

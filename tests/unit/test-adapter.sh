@@ -328,8 +328,25 @@ assert_contains "opnsense uses the FreeBSD cloud-init image" "BASIC-CLOUDINIT-uf
 seed_dir=$(printf '%s\n' "$argv" | sed -n 's/.*--cloud-data \([^ ]*\).*/\1/p')
 assert_contains "seed dir is created under ADAPTER_SEED_OUT" "$tmpdir/seed." "$seed_dir"
 assert_eq "seed has user-data and meta-data" "meta-data user-data" "$(ls "$seed_dir" | tr '\n' ' ' | sed 's/ $//')"
-ud=$(cat "$seed_dir/user-data")
-assert_contains "seed user-data starts with a shebang (nuageinit runs it)" "#!/bin/sh" "$(sed -n 1p "$seed_dir/user-data")"
+# user-data is #cloud-config: it switches off firstboot_pkg_upgrade and
+# writes + runs the conversion script, which is embedded base64.
+cc=$(cat "$seed_dir/user-data")
+seed_script() { sed -n 's/^    content: "\([A-Za-z0-9+/=]*\)"$/\1/p' "$1/user-data" | base64 -d; }
+assert_eq "seed user-data is #cloud-config" "#cloud-config" "$(sed -n 1p "$seed_dir/user-data")"
+assert_contains "seed turns off the FreeBSD-base first-boot upgrade" \
+    'path: /etc/rc.conf.d/firstboot_pkg_upgrade
+    content: "firstboot_pkg_upgrade_enable=\"NO\"\n"' "$cc"
+assert_contains "seed writes the conversion script executable" \
+    'path: /root/netinstall-opnsense.sh
+    permissions: "0755"
+    encoding: b64' "$cc"
+assert_contains "seed runs the conversion script via runcmd" 'runcmd:
+  - /root/netinstall-opnsense.sh' "$cc"
+assert_not_contains "no base64 placeholder is left" "@CONVERT_B64@" "$cc"
+seed_script "$seed_dir" > "$tmpdir/convert.sh"
+ud=$(cat "$tmpdir/convert.sh")
+assert_eq "embedded script starts with a shebang" "#!/bin/sh" "$(sed -n 1p "$tmpdir/convert.sh")"
+assert_contains "embedded script adds /usr/local/sbin to PATH (opnsense-update)" "PATH=\$PATH:/usr/local/sbin" "$ud"
 assert_contains "seed release substituted" "OPNsense 26.7" "$ud"
 assert_contains "seed core URL uses the release" "core/archive/stable/26.7.tar.gz" "$ud"
 assert_contains "seed bootstrap runs with the release" "sh /tmp/opnsense-bootstrap.sh -r 26.7 -y" "$ud"
@@ -339,8 +356,8 @@ assert_contains "seed announces the reboot on the serial console" "netinstall-op
 assert_not_contains "no placeholder is left in user-data" "@OPNSENSE" "$ud"
 assert_not_contains "no package-site placeholder is left" "@PACKAGESITE@" "$ud"
 assert_not_contains "no proxy placeholder is left" "@PROXY_ENV@" "$ud"
-sh -n "$seed_dir/user-data"
-assert_return_ok "rendered user-data is valid sh" "$?"
+sh -n "$tmpdir/convert.sh"
+assert_return_ok "embedded conversion script is valid sh" "$?"
 assert_contains "meta-data names the instance" "instance-id: netinstall-opnsense-26.7" "$(cat "$seed_dir/meta-data")"
 assert_contains "the bootstrap hard-fails on a bad core download" "|| exit 1" "$ud"
 
@@ -352,7 +369,7 @@ sed 's#https://pkg.opnsense.org/#https://mirror.example.cn/opnsense/#g' "$REPO_R
 export ADAPTER_OS_CATALOG
 argv=$(adapter_argv "$f_opn2")
 seed_dir=$(printf '%s\n' "$argv" | sed -n 's/.*--cloud-data \([^ ]*\).*/\1/p')
-ud=$(cat "$seed_dir/user-data")
+ud=$(seed_script "$seed_dir")
 assert_contains "mirror package site reaches the bootstrap" "CORE_PACKAGESITE=https://mirror.example.cn/opnsense CORE_ABI=" "$ud"
 assert_contains "no proxy configured leaves a no-op line" ": no proxy configured" "$ud"
 ADAPTER_OS_CATALOG="$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json"
