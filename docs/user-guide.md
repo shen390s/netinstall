@@ -102,6 +102,11 @@ A step with a single choice is skipped: Windows and dd go straight to their prom
 - **BSD**: ready-made disk images written with `reinstall`'s `dd` mode, at the most recent releases when this catalog was last updated:
   - **FreeBSD** 15.1 (UFS, pre-selected), 15.1-zfs, 14.5: the official VM images (`*.raw.xz`). They boot on BIOS and UEFI and grow the root filesystem to the whole disk on first boot. Their console is the VGA screen, not the serial port.
   - **OpenBSD** 8.0-installer: `miniroot80.img`. OpenBSD publishes no preinstalled images, so this boots the **interactive OpenBSD installer** on the console; fetch the sets over HTTP and install onto the same disk.
+  - **OPNsense** 26.7 (works on BIOS and UEFI): OPNsense publishes no UEFI-bootable preinstalled image, so this writes the FreeBSD 15.1 cloud-init image and a small first-boot seed. On the first boot FreeBSD downloads and runs OPNsense's official `opnsense-bootstrap`, then reboots into OPNsense. Expect about 15-25 minutes of extra work on that first boot, on the VGA console and on the serial port as `netinstall-opnsense:` lines. Requirements:
+    - The first boot must reach **github.com** (the bootstrap downloads the OPNsense core sources from it). Behind a firewall, set an HTTP proxy in the menu's proxy form; it is passed to the first boot. If GitHub cannot be reached after 5 tries, the seed stops and leaves FreeBSD unchanged.
+    - At least 2 GB of RAM and 8 GB of disk.
+    - With `BSD_MIRROR`, packages come from `<base>/opnsense/`.
+    - The installed OPNsense uses its own defaults, not the credentials you entered: log in as `root` with password `opnsense`, and change it at once. The LAN is `vtnet0` at 192.168.1.1/24 when the NIC is virtio.
   - **OPNsense** 26.7-nano: the preinstalled nano image (`*.img.bz2`). It has no EFI boot path, so it is only offered on BIOS machines (hidden from the menu on UEFI).
 - **dd**: a raw disk image; you are prompted for the image URL.
 

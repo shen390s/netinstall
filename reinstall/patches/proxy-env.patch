@@ -1,5 +1,5 @@
---- a/reinstall/reinstall.sh	2026-12-02 21:32:09.408588461 +0800
-+++ b/reinstall/reinstall.sh	2026-12-02 21:32:09.429836876 +0800
+--- a/reinstall/reinstall.sh	2026-12-03 18:37:07.273075313 +0800
++++ b/reinstall/reinstall.sh	2026-12-03 18:37:07.268537513 +0800
 @@ -580,7 +580,7 @@
          type="$(file -b $file | fix_file_type)"
          full_type="$type.$full_type"
@@ -61,7 +61,7 @@
          ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
  
          # 配置 + 自定义驱动
-@@ -4685,6 +4705,23 @@
+@@ -4685,6 +4705,56 @@
      curl -Lo $initrd_dir/initrd-network.sh $confhome/initrd-network.sh
      chmod a+x $initrd_dir/trans.sh $initrd_dir/initrd-network.sh
  
@@ -75,6 +75,39 @@
 +        $initrd_dir/trans.sh
 +    # netinstall: dd images may be bzip2-compressed (OPNsense .img.bz2).
 +    sed -i 's/^    xz | gzip | zstd)$/    xz | gzip | zstd | bzip2)/' $initrd_dir/trans.sh
++    # netinstall: dd + --cloud-data on an image with a 'config-drive' GPT partition
++    # (FreeBSD BASIC-CLOUDINIT): write the seed there as a FAT 'CIDATA' filesystem,
++    # which FreeBSD's nuageinit reads on first boot. Linux images keep nocloud.
++    cat >$initrd_dir/netinstall-seed.sh <<'NETINSTALL_SEED_EOF'
++netinstall_seed_or_nocloud() {
++    update_part
++    local cfg_part
++    cfg_part=$(lsblk -rno NAME,PARTLABEL /dev/$xda | awk '$2 == "config-drive" {print $1; exit}')
++    if [ -z "$cfg_part" ]; then
++        modify_os_on_disk nocloud
++        return
++    fi
++    info "Write the first-boot seed to /dev/$cfg_part"
++    apk add sfdisk dosfstools
++    # The image's backup GPT sits where the (smaller) image ended. Move it to the
++    # end of this disk, or UEFI firmware rejects the table.
++    sfdisk --relocate gpt-bak-std /dev/$xda
++    update_part
++    mkfs.vfat -n CIDATA /dev/$cfg_part
++    mkdir -p /seed
++    mount /dev/$cfg_part /seed
++    cp /configs/cloud-data/* /seed/
++    sync
++    umount /seed
++}
++NETINSTALL_SEED_EOF
++    sed -i \
++        -e "1r $initrd_dir/netinstall-seed.sh" \
++        -e 's/^\([[:space:]]*\)modify_os_on_disk nocloud$/\1netinstall_seed_or_nocloud/' \
++        $initrd_dir/trans.sh
++    rm -f $initrd_dir/netinstall-seed.sh
++    grep -q '^[[:space:]]*netinstall_seed_or_nocloud$' $initrd_dir/trans.sh ||
++        warn 'netinstall: could not hook the first-boot seed step into trans.sh'
 +    grep -q 'store https://cache.nixos.org' $initrd_dir/trans.sh ||
 +        warn 'netinstall: could not add the cache.nixos.org fallback to trans.sh'
 +    # netinstall: the nix daemon (nix from alpine apk) does not inherit

@@ -1,0 +1,2 @@
+instance-id: netinstall-opnsense-@OPNSENSE_RELEASE@
+local-hostname: opnsense

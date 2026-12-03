@@ -26,7 +26,8 @@ STAGE1_INSTALL_ROOT="$REPO_ROOT"
 STAGE1_INSTALL_ADAPTER="$REPO_ROOT/stage0/payload/usr/local/sbin/reinstall-adapter"
 STAGE1_INSTALL_PROXY_LIB="$REPO_ROOT/stage0/payload/usr/local/sbin/lib/proxy.sh"
 STAGE1_INSTALL_OS_CATALOG="$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json"
-export STAGE1_INSTALL_ROOT STAGE1_INSTALL_ADAPTER STAGE1_INSTALL_PROXY_LIB STAGE1_INSTALL_OS_CATALOG
+STAGE1_INSTALL_SEEDS="$REPO_ROOT/stage0/payload/etc/netinstall/seeds"
+export STAGE1_INSTALL_ROOT STAGE1_INSTALL_ADAPTER STAGE1_INSTALL_PROXY_LIB STAGE1_INSTALL_OS_CATALOG STAGE1_INSTALL_SEEDS
 
 # Source the component under test. (RED phase: this file does not exist yet, so
 # `stage1_install_plan`/`stage1_install_run` stay undefined and the behavioural
@@ -88,6 +89,8 @@ cp $STAGE1_INSTALL_ADAPTER $sysroot/usr/local/sbin/reinstall-adapter
 chmod +x $sysroot/usr/local/sbin/reinstall-adapter
 cp $STAGE1_INSTALL_PROXY_LIB $sysroot/usr/local/sbin/lib/proxy.sh
 cp $CONFIG $sysroot/etc/netinstall/config.json
+mkdir -p $sysroot/etc/netinstall/seeds
+cp -R $STAGE1_INSTALL_SEEDS/. $sysroot/etc/netinstall/seeds/
 cp $STAGE1_INSTALL_OS_CATALOG $sysroot/etc/netinstall/os-catalog.json
 cp $STAGE1_INSTALL_ROOT/stage1/etc/profile.d/99-proxy.sh $sysroot/etc/profile.d/99-proxy.sh
 cp $STAGE1_INSTALL_ROOT/stage1/etc/local.d/stage1.start $sysroot/etc/local.d/stage1.start
@@ -115,6 +118,8 @@ EOF
         "$sysroot/usr/local/sbin/lib/proxy.sh" "$plan"
     assert_contains "config -> etc/netinstall" \
         "$sysroot/etc/netinstall/config.json" "$plan"
+    assert_contains "seed templates -> etc/netinstall/seeds" \
+        "$sysroot/etc/netinstall/seeds/" "$plan"
     assert_contains "os catalog -> etc/netinstall" \
         "$sysroot/etc/netinstall/os-catalog.json" "$plan"
     assert_contains "proxy profile -> etc/profile.d" \

@@ -24,6 +24,10 @@
 
 ADAPTER_OS_CATALOG=${ADAPTER_OS_CATALOG:-/etc/netinstall/os-catalog.json}
 ADAPTER_PROXY_LIB=${ADAPTER_PROXY_LIB:-/usr/local/sbin/lib/proxy.sh}
+# First-boot seed templates (a catalog <seed:NAME:ARG> token renders one) and
+# the directory prefix the rendered seeds are written under.
+ADAPTER_SEED_DIR=${ADAPTER_SEED_DIR:-/etc/netinstall/seeds}
+ADAPTER_SEED_OUT=${ADAPTER_SEED_OUT:-/var/tmp/netinstall-seed}
 
 # Reuse the proxy env construction helper (proxy.sh).
 . "$ADAPTER_PROXY_LIB"
@@ -92,6 +96,63 @@ adapter_catalog_argv() {
     printf '%s\n' "$_line" | sed -n 's/.*"argv": \[\(.*\)\].*/\1/p'
 }
 
+# adapter_sed_escape <text>
+# Escape <text> for use as the replacement in a sed s||| command.
+adapter_sed_escape() {
+    printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'
+}
+
+# adapter_render_seed <token> <config-json> <release>
+# Render the first-boot seed named by a catalog token <seed:NAME:ARG> into a
+# fresh directory and print its path (for reinstall.sh --cloud-data). The
+# opnsense seed turns a FreeBSD image into OPNsense on its first boot: ARG is
+# the OPNsense package site, the proxy from the config is exported inside the
+# seed, and <release> (for example 26.7) selects the OPNsense release.
+adapter_render_seed() {
+    _st=${1#'<seed:'}; _st=${_st%'>'}
+    _sname=${_st%%:*}
+    _sarg=''
+    case "$_st" in *:*) _sarg=${_st#*:} ;; esac
+    _stpl="$ADAPTER_SEED_DIR/$_sname"
+    if [ ! -r "$_stpl/user-data.in" ] || [ ! -r "$_stpl/meta-data.in" ]; then
+        echo "reinstall-adapter: missing seed template: $_stpl" >&2
+        return 1
+    fi
+    _sproxy_http=$(adapter_json_get_str "$2" http)
+    _sproxy_https=$(adapter_json_get_str "$2" https)
+    _sproxy_all=$(adapter_json_get_str "$2" all)
+    _sno=''
+    _sep=''
+    _old_ifs=$IFS
+    IFS='
+'
+    for _h in $(adapter_json_array_items "$(adapter_json_get_array "$2" noProxy)"); do
+        _sno="$_sno$_sep$_h"; _sep=,
+    done
+    IFS=$_old_ifs
+    # fetch(1) and pkg(8) read these; fall back between http, https and all.
+    _sp_https=${_sproxy_https:-${_sproxy_http:-$_sproxy_all}}
+    _sp_http=${_sproxy_http:-${_sproxy_https:-$_sproxy_all}}
+    _penv=': no proxy configured'
+    if [ -n "$_sp_http$_sp_https" ]; then
+        _q_http=$(adapter_shell_quote "$_sp_http")
+        _q_https=$(adapter_shell_quote "$_sp_https")
+        _q_no=$(adapter_shell_quote "$_sno")
+        _penv="export HTTP_PROXY=$_q_http http_proxy=$_q_http HTTPS_PROXY=$_q_https https_proxy=$_q_https NO_PROXY=$_q_no no_proxy=$_q_no"
+    fi
+    _e_rel=$(adapter_sed_escape "$3")
+    _e_site=$(adapter_sed_escape "${_sarg%/}")
+    _e_env=$(adapter_sed_escape "$_penv")
+    _sdir=$(mktemp -d "${ADAPTER_SEED_OUT}.XXXXXX") || return 1
+    for _f in user-data meta-data; do
+        sed -e "s|@OPNSENSE_RELEASE@|$_e_rel|g" \
+            -e "s|@PACKAGESITE@|$_e_site|g" \
+            -e "s|@PROXY_ENV@|$_e_env|g" \
+            "$_stpl/$_f.in" > "$_sdir/$_f" || return 1
+    done
+    printf '%s\n' "$_sdir"
+}
+
 # ---------------------------------------------------------------------------
 # Service: map_config_to_reinstall <config.json>
 # ---------------------------------------------------------------------------
@@ -132,6 +193,7 @@ map_config_to_reinstall() {
             '<imageName>') _tok=$_image_name ;;
             '<lang>')      _tok=$_lang ;;
             '<img>')       _tok=$_img ;;
+            '<seed:'*)     _tok=$(adapter_render_seed "$_tok" "$_cfg" "${_ver%%-*}") || return 1 ;;
         esac
         _argv="$_argv$_sep$(adapter_shell_quote "$_tok")"
         _sep=' '

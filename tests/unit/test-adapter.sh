@@ -50,6 +50,13 @@ assert_return_fail() { # name status
     if [ "$2" -ne 0 ]; then pass "$1"; else fail "$1" "expected non-zero status got $2"; fi
 }
 
+assert_not_contains() { # name needle haystack
+    case "$3" in
+        *"$2"*) fail "$1" "expected [$3] not to contain [$2]" ;;
+        *) pass "$1" ;;
+    esac
+}
+
 assert_contains() { # name needle haystack
     case "$3" in
         *"$2"*) pass "$1" ;;
@@ -252,8 +259,110 @@ else
         "s/^    xz | gzip | zstd)\$/    xz | gzip | zstd | bzip2)/" "$patched_sh"
     assert_contains "EFI check accepts an MBR 0xef partition" "echo \$mbr_types | grep -qw ef" "$patched_sh"
 
+    # (g) dd + --cloud-data: FreeBSD seeds go to the config-drive partition as a
+    #     FAT CIDATA filesystem; trans.sh's nocloud step stays the fallback.
+    assert_contains "trans.sh seed step is hooked in" \
+        's/^\([[:space:]]*\)modify_os_on_disk nocloud$/\1netinstall_seed_or_nocloud/' "$patched_sh"
+    assert_contains "seed step finds the config-drive partition" '$2 == "config-drive"' "$patched_sh"
+    assert_contains "seed step labels the filesystem CIDATA" "mkfs.vfat -n CIDATA" "$patched_sh"
+    assert_contains "seed step moves the backup GPT" "sfdisk --relocate gpt-bak-std" "$patched_sh"
+
+    # Run the injected function against stubs.
+    fn_file="$patch_tmp/seedfn.sh"
+    awk "/^netinstall_seed_or_nocloud\(\) \{/{f=1} f{print} f && /^\}/{exit}" "$patch_tmp/reinstall/reinstall.sh" > "$fn_file"
+    # patch text lives inside a heredoc body; fall back to extracting from it
+    if [ ! -s "$fn_file" ]; then
+        awk "/^netinstall_seed_or_nocloud\(\) \{/{f=1} f{print} f && /^\}/{exit}" "$PATCH_FILE" | sed 's/^+//' > "$fn_file"
+    fi
+    assert_return_ok "seed step function extracted" "$([ -s "$fn_file" ]; echo $?)"
+    run_seed() { # <lsblk output> -> calls on stdout
+        bash -c '
+            xda=vda; calls=""
+            update_part() { echo update_part; }
+            modify_os_on_disk() { echo "modify_os_on_disk $1"; }
+            info() { :; }
+            lsblk() { printf "%s\n" "$LSBLK_OUT"; }
+            apk() { echo "apk $*"; }
+            sfdisk() { echo "sfdisk $*"; }
+            mkfs.vfat() { echo "mkfs.vfat $*"; }
+            mkdir() { :; }
+            mount() { echo "mount $*"; }
+            umount() { echo "umount $*"; }
+            cp() { echo "cp $*"; }
+            sync() { :; }
+            . "$1"
+            netinstall_seed_or_nocloud
+        ' bash "$fn_file"
+    }
+    LSBLK_OUT=$(printf 'vda\nvda1 bootfs\nvda4 config-drive\nvda5 rootfs\n'); export LSBLK_OUT
+    calls=$(run_seed)
+    assert_contains "seed: formats the config-drive partition" "mkfs.vfat -n CIDATA /dev/vda4" "$calls"
+    assert_contains "seed: relocates the backup GPT first" "sfdisk --relocate gpt-bak-std /dev/vda" "$calls"
+    assert_contains "seed: copies the cloud-data files" "cp /configs/cloud-data/* /seed/" "$calls"
+    assert_not_contains "seed: no nocloud fallback for a config-drive image" "modify_os_on_disk" "$calls"
+    LSBLK_OUT=$(printf 'vda\nvda1 \nvda2 root\n'); export LSBLK_OUT
+    calls=$(run_seed)
+    assert_contains "seed: other images fall back to nocloud" "modify_os_on_disk nocloud" "$calls"
+    assert_not_contains "seed: other images are not reformatted" "mkfs.vfat" "$calls"
+    unset LSBLK_OUT
+
     rm -rf "$patch_tmp"
 fi
+
+
+# ---------------------------------------------------------------------------
+# 6. First-boot seed (OPNsense on a FreeBSD cloud image)
+# ---------------------------------------------------------------------------
+ADAPTER_SEED_DIR="$REPO_ROOT/stage0/payload/etc/netinstall/seeds"
+ADAPTER_SEED_OUT="$tmpdir/seed"
+export ADAPTER_SEED_DIR ADAPTER_SEED_OUT
+
+f_opn="$tmpdir/opnsense.json"
+cat > "$f_opn" <<'EOF'
+{"targetDisk":{"id":"/dev/disk/by-id/ata-TEST_1","model":"TestDisk","serial":"SN1","size":"1000"},"os":{"category":"bsd","distro":"opnsense","version":"26.7","extra":{}},"credentials":{"password":"pw"},"network":{"mode":"dhcp"},"proxy":{"http":"http://172.16.1.1:8118","https":"http://172.16.1.1:8118","noProxy":[".cn","10.0.0.0/8"]}}
+EOF
+map_config_to_reinstall "$f_opn" > "$tmpdir/opn.out" 2>"$tmpdir/opn.err"; st=$?
+assert_return_ok "map(opnsense 26.7) returns 0" "$st"
+argv=$(sed -n '1p' "$tmpdir/opn.out")
+assert_contains "opnsense uses the FreeBSD cloud-init image" "BASIC-CLOUDINIT-ufs.raw.xz --cloud-data " "$argv"
+seed_dir=$(printf '%s\n' "$argv" | sed -n 's/.*--cloud-data \([^ ]*\).*/\1/p')
+assert_contains "seed dir is created under ADAPTER_SEED_OUT" "$tmpdir/seed." "$seed_dir"
+assert_eq "seed has user-data and meta-data" "meta-data user-data" "$(ls "$seed_dir" | tr '\n' ' ' | sed 's/ $//')"
+ud=$(cat "$seed_dir/user-data")
+assert_contains "seed user-data starts with a shebang (nuageinit runs it)" "#!/bin/sh" "$(sed -n 1p "$seed_dir/user-data")"
+assert_contains "seed release substituted" "OPNsense 26.7" "$ud"
+assert_contains "seed core URL uses the release" "core/archive/stable/26.7.tar.gz" "$ud"
+assert_contains "seed bootstrap runs with the release" "sh /tmp/opnsense-bootstrap.sh -r 26.7 -y" "$ud"
+assert_contains "seed package site on the bootstrap make line" "CORE_PACKAGESITE=https://pkg.opnsense.org CORE_ABI=" "$ud"
+assert_contains "seed exports the proxy" "export HTTP_PROXY=http://172.16.1.1:8118 http_proxy=http://172.16.1.1:8118 HTTPS_PROXY=http://172.16.1.1:8118 https_proxy=http://172.16.1.1:8118 NO_PROXY=.cn,10.0.0.0/8 no_proxy=.cn,10.0.0.0/8" "$ud"
+assert_contains "seed announces the reboot on the serial console" "netinstall-opnsense: OPNsense installed; rebooting into it" "$ud"
+assert_not_contains "no placeholder is left in user-data" "@OPNSENSE" "$ud"
+assert_not_contains "no package-site placeholder is left" "@PACKAGESITE@" "$ud"
+assert_not_contains "no proxy placeholder is left" "@PROXY_ENV@" "$ud"
+sh -n "$seed_dir/user-data"
+assert_return_ok "rendered user-data is valid sh" "$?"
+assert_contains "meta-data names the instance" "instance-id: netinstall-opnsense-26.7" "$(cat "$seed_dir/meta-data")"
+assert_contains "the bootstrap hard-fails on a bad core download" "|| exit 1" "$ud"
+
+# Mirror (BSD_MIRROR rewrites the token) and no proxy.
+f_opn2="$tmpdir/opnsense2.json"
+sed 's/,"proxy":{[^}]*}//' "$f_opn" > "$f_opn2"
+ADAPTER_OS_CATALOG="$tmpdir/mirror-catalog.json"
+sed 's#https://pkg.opnsense.org/#https://mirror.example.cn/opnsense/#g' "$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json" > "$ADAPTER_OS_CATALOG"
+export ADAPTER_OS_CATALOG
+argv=$(adapter_argv "$f_opn2")
+seed_dir=$(printf '%s\n' "$argv" | sed -n 's/.*--cloud-data \([^ ]*\).*/\1/p')
+ud=$(cat "$seed_dir/user-data")
+assert_contains "mirror package site reaches the bootstrap" "CORE_PACKAGESITE=https://mirror.example.cn/opnsense CORE_ABI=" "$ud"
+assert_contains "no proxy configured leaves a no-op line" ": no proxy configured" "$ud"
+ADAPTER_OS_CATALOG="$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json"
+export ADAPTER_OS_CATALOG
+
+# A missing template fails the mapping (no argv).
+out=$(ADAPTER_SEED_DIR="$tmpdir/none" map_config_to_reinstall "$f_opn" 2>/dev/null); st=$?
+assert_return_fail "missing seed template fails" "$st"
+rm -rf "$tmpdir"/seed.*
+
 
 rm -rf "$tmpdir"
 

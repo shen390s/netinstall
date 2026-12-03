@@ -324,12 +324,19 @@ def check_catalog_argv_syntax(catalog):
         f"bsd category must offer freebsd/openbsd/opnsense; got {[e['distro'] for e in bsd]}"
     for e in bsd:
         argv = e["argv"]
-        assert argv[0] == "dd" and argv[1] == "--img" and len(argv) == 3, f"bsd argv must be dd --img <url>: {e}"
+        assert argv[0] == "dd" and argv[1] == "--img", f"bsd argv must be dd --img <url>: {e}"
         assert argv[2].startswith("https://"), f"bsd image must be an https URL: {e}"
+        # Either a bare image, or an image plus a rendered first-boot seed.
+        assert len(argv) == 3 or (len(argv) == 5 and argv[3] == "--cloud-data" and argv[4].startswith("<seed:")), \
+            f"bsd argv must be dd --img <url> [--cloud-data <seed:...>]: {e}"
         assert e.get("firmware", "any") in ("any", "bios"), f"bad firmware marker: {e}"
     opn = [e for e in bsd if e["distro"] == "opnsense"]
-    assert all(e.get("firmware") == "bios" for e in opn), \
-        "OPNsense nano images have no EFI boot path; mark them firmware=bios"
+    for e in opn:
+        is_nano = "nano" in e["version"]
+        assert (e.get("firmware") == "bios") == is_nano, \
+            f"only the nano image (no EFI boot path) is bios-only; the FreeBSD-based entry boots on both: {e}"
+        assert is_nano or ("BASIC-CLOUDINIT" in e["argv"][2] and e["argv"][4].startswith("<seed:opnsense:https://")), \
+            f"the UEFI-capable OPNsense entry must be a cloud-init FreeBSD image with the opnsense seed: {e}"
 
 
 def parse_reinstall_usage(path):

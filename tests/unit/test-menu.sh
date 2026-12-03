@@ -339,7 +339,9 @@ assert_eq "catalog categories in catalog order" "linux windows bsd dd " "$cats"
 
 # bsd: fixed-URL dd images; BIOS-only entries hidden on UEFI.
 assert_eq "bios: bsd distros" "freebsd openbsd opnsense " "$(MENU_FIRMWARE=bios menu_catalog_distros bsd | tr '\n' ' ')"
-assert_eq "uefi: OPNsense nano (BIOS-only) is hidden" "freebsd openbsd " "$(MENU_FIRMWARE=uefi menu_catalog_distros bsd | tr '\n' ' ')"
+assert_eq "uefi: opnsense is still offered (FreeBSD-based entry)" "freebsd openbsd opnsense " "$(MENU_FIRMWARE=uefi menu_catalog_distros bsd | tr '\n' ' ')"
+assert_eq "uefi: OPNsense nano (BIOS-only) is hidden" "26.7 " "$(MENU_FIRMWARE=uefi menu_catalog_versions bsd opnsense | tr '\n' ' ')"
+assert_eq "bios: both OPNsense entries" "26.7 26.7-nano " "$(MENU_FIRMWARE=bios menu_catalog_versions bsd opnsense | tr '\n' ' ')"
 assert_eq "freebsd versions, newest (15.1) last" "14.5 15.1-zfs 15.1 " "$(MENU_FIRMWARE=bios menu_catalog_versions bsd freebsd | tr '\n' ' ')"
 assert_contains "bsd category label" "BSD (" "$(menu_category_label bsd)"
 OUT=$(emit bsd freebsd 15.1 "" "" "" ops "" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample" 22 dhcp "" "" "" "" "" "" "" "" yes 2>/dev/null)

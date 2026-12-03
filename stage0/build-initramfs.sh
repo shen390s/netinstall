@@ -65,6 +65,8 @@ $_p/usr/local/sbin/lib/proxy.sh /usr/local/sbin/lib/proxy.sh
 $_p/etc/netinstall/config.schema.json /etc/netinstall/config.schema.json
 $_p/etc/netinstall/os-catalog.json /etc/netinstall/os-catalog.json
 $_p/etc/netinstall/defaults.conf /etc/netinstall/defaults.conf
+$_p/etc/netinstall/seeds/opnsense/user-data.in /etc/netinstall/seeds/opnsense/user-data.in
+$_p/etc/netinstall/seeds/opnsense/meta-data.in /etc/netinstall/seeds/opnsense/meta-data.in
 $_p/etc/inittab /etc/inittab
 $_b/reinstall.sh /reinstall/reinstall.sh
 $_b/trans.sh /reinstall/trans.sh
@@ -120,7 +122,7 @@ EOF
     # expects).
     _stage=${APKOVL_STAGE:-"$_target/tmp/apkovl-stage"}
     _apkovl=${APKOVL_OUT:-"$_target/stage0.apkovl.tar.gz"}
-    printf 'rm -rf %s && mkdir -p %s/usr/local/sbin/lib %s/etc/netinstall %s/etc/local.d %s/reinstall/patches %s/stage1/etc/profile.d %s/stage1/etc/local.d\n' \
+    printf 'rm -rf %s && mkdir -p %s/usr/local/sbin/lib %s/etc/netinstall/seeds/opnsense %s/etc/local.d %s/reinstall/patches %s/stage1/etc/profile.d %s/stage1/etc/local.d\n' \
         "$_stage" "$_stage" "$_stage" "$_stage" "$_stage" "$_stage" "$_stage"
 
     # Install map into the staging dir.
