@@ -17,29 +17,34 @@
 #   busybox             POSIX shell / scripting
 #   busybox-extras      httpd applet (HTTP progress log)
 #
-# The base image is pinned to an immutable Alpine release tag; apk packages are
-# pinned to the exact versions resolved from that release's repositories.
+# The base image is pinned to an immutable Alpine release tag. apk packages use
+# fuzzy pins (`pkg~X.Y.Z`): the upstream version is fixed, but Alpine's package
+# rebuilds (-rN) are accepted. The 3.21 branch repositories keep only the newest
+# build of each package, so an exact `=X.Y.Z-rN` pin stops resolving after any
+# security rebuild (busybox 1.37.0-r14 -> -r15 broke CI). linux-lts is pinned
+# to its 6.12 LTS series (`~6.12`) because Alpine ships kernel patch releases
+# in place (6.12.119 -> 6.12.120).
 
 FROM alpine:3.21.10
 
 RUN apk add --no-cache \
-    mkinitfs=3.11.1-r0 \
-    grub=2.12-r7 \
-    grub-bios=2.12-r7 \
-    grub-efi=2.12-r7 \
-    xorriso=1.5.6-r0 \
-    mtools=4.0.46-r0 \
-    dialog=1.3.20240619-r0 \
-    parted=3.6-r2 \
-    sfdisk=2.40.4-r1 \
-    dropbear=2024.86-r0 \
-    qemu-system-x86_64=9.1.2-r1 \
-    linux-lts=6.12.119-r0 \
-    alpine-conf=3.19.2-r0 \
-    patch=2.7.6-r10 \
-    busybox=1.37.0-r14 \
-    busybox-extras=1.37.0-r14 \
-    squashfs-tools=4.6.1-r1
+    mkinitfs~3.11.1 \
+    grub~2.12 \
+    grub-bios~2.12 \
+    grub-efi~2.12 \
+    xorriso~1.5.6 \
+    mtools~4.0.46 \
+    dialog~1.3.20240619 \
+    parted~3.6 \
+    sfdisk~2.40.4 \
+    dropbear~2024.86 \
+    qemu-system-x86_64~9.1.2 \
+    linux-lts~6.12 \
+    alpine-conf~3.19.2 \
+    patch~2.7.6 \
+    busybox~1.37.0 \
+    busybox-extras~1.37.0 \
+    squashfs-tools~4.6.1
 
 # Pre-build a minimal initramfs from the bundled linux-lts kernel so the image
 # is self-contained and the VM-runner boot test has a known-good artifact.
