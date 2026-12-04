@@ -77,4 +77,16 @@ The two `run-in-container.sh` wrappers mount the repo at `/repo` and run the rea
 
 ## Known status
 
-The full end-to-end chain (`menu -> disk-prep -> stage1 -> reinstall -> final OS`) is **not yet exercised**: a full boot to the interactive menu requires a reachable Alpine apk repository at boot so `initramfs-init` can `apk add alpine-base` into the live root before `switch_root`. The E2E suite asserts the reachable parts instead — the image boots to userspace init, the initramfs carries the complete payload, and the disk is untouched before the full-wipe confirmation — and skips the full chain with a documented reason. Installing a real final OS via `reinstall` is also too slow for CI and is not exercised. See `docs/user-guide.md` and the spec for the current status.
+The deployment chain `disk-prep -> stage1 -> reinstall -> final OS` is exercised end to end by `tests/e2e/test-fullchain.sh` on BIOS and UEFI. It boots a seeded stage0 image, wipes a dirty-GPT disk, installs stage1, runs `reinstall.sh` and waits for the final OS on the serial console. Final OSes installed and booted with it so far:
+
+- Linux: Alpine (the default), Rocky Linux, NixOS 26.05
+- BSD: FreeBSD 15.1, OPNsense 26.7-nano (BIOS only), and OPNsense 26.7 built from FreeBSD 15.1 (BIOS and UEFI). For OPNsense 26.7 the test stops at the seed's "OPNsense installed; rebooting into it" line. The boot into OPNsense itself was checked by hand in QEMU on UEFI.
+- Reinstalling over a disk that already holds an OS (`E2E_DISK_IMAGE`, for example an installed FreeBSD)
+
+What the full-chain test does not cover:
+
+- **The interactive menu.** The seeded image skips it (`SEED_CONFIG`). The menu is covered by unit tests that walk every dialog with a scripted `dialog`, and by manual checks on the console.
+- **CI.** The test is opt-in (`E2E_FULL_CHAIN=1`). It needs KVM and network access and takes 10-60 minutes per firmware, so CI runs only the unit suite, the config/catalog check, the image build and the ISO contents check.
+- **Static network settings.** The menu records them, but stage1 and `reinstall` do not re-apply them yet; installs use DHCP.
+
+See `docs/user-guide.md` for operator-facing details.
