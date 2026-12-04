@@ -148,9 +148,22 @@ menu_distro_label() {
 # Levels with a single choice are skipped. Levels 2 and 3 show OK / Back /
 # Cancel: Back returns to the previous level, Cancel (or Esc) aborts the menu,
 # as Cancel on level 1 does.
+# [default-category] is highlighted on level 1 (used when coming back from a
+# later step). With MENU_OS_BACK=1 (env) level 1 has a Back button too, and
+# Back there returns status 3 (to the step before the OS picker).
+# Given [distro] and [version] too (coming back from a later step), it resumes
+# at the last level that shows a dialog, with those answers highlighted.
 # Echoes `category|distro|version`. Needs dialog (TUI) and fd 3 (see menu_main).
 menu_select_os() {
-    _lvl=1; _sel_cat=''; _sel_distro=''
+    _lvl=1; _sel_cat=${1:-}; _sel_distro=${2:-}; _sel_ver=${3:-}; _skip2=0
+    if [ -n "$_sel_distro" ]; then
+        if [ "$(menu_catalog_versions "$_sel_cat" "$_sel_distro" | wc -l)" -gt 1 ]; then
+            _lvl=3
+            [ "$(menu_catalog_distros "$_sel_cat" | wc -l)" -gt 1 ] || _skip2=1
+        elif [ "$(menu_catalog_distros "$_sel_cat" | wc -l)" -gt 1 ]; then
+            _lvl=2
+        fi
+    fi
     while :; do
         case $_lvl in
         1)
@@ -159,11 +172,20 @@ menu_select_os() {
                 set -- "$@" "$_c" "$(menu_category_label "$_c")"
             done
             if [ "$#" -eq 2 ]; then
-                # A single category is auto-selected; "Back" to it means abort.
-                [ "${_back1:-0}" = 1 ] && return 1
+                # A single category is auto-selected; "Back" to it leaves the
+                # picker (to the previous step, or abort when there is none).
+                if [ "${_back1:-0}" = 1 ]; then
+                    [ "${MENU_OS_BACK:-0}" = 1 ] && return 3
+                    return 1
+                fi
                 _sel_cat=$1
             else
-                _sel_cat=$(menu_dialog_select "Select operating system type" "${_sel_cat:-}" "$@") || return 1
+                _sel_cat=$(MENU_BACK=${MENU_OS_BACK:-0} menu_dialog_select "Select operating system type" "${_sel_cat:-}" "$@")
+                case $? in
+                    0) ;;
+                    3) return 3 ;;                     # Back (MENU_OS_BACK=1)
+                    *) return 1 ;;
+                esac
             fi
             _back1=0
             _lvl=2
@@ -196,8 +218,10 @@ menu_select_os() {
                 printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$1"
                 return 0
             fi
-            # Pre-highlight the newest version (last in catalog order).
-            _newest=$(menu_catalog_versions "$_sel_cat" "$_sel_distro" | tail -n 1)
+            # Pre-highlight the earlier answer, else the newest version (last
+            # in catalog order).
+            _newest=${_sel_ver:-$(menu_catalog_versions "$_sel_cat" "$_sel_distro" | tail -n 1)}
+            _sel_ver=''
             _v=$(MENU_BACK=1 menu_dialog_select "Select $_sel_distro version" "$_newest" "$@")
             case $? in
                 0) printf '%s|%s|%s\n' "$_sel_cat" "$_sel_distro" "$_v"; return 0 ;;
@@ -207,6 +231,59 @@ menu_select_os() {
             # Back: to the distro list, or to the categories if it was skipped.
             if [ "$_skip2" = 1 ]; then _lvl=1; _back1=1; else _lvl=2; fi
             ;;
+        esac
+    done
+}
+
+# menu_select_os_step
+# The whole OS step: the picker, then the details some categories need
+# (Windows: image name + language in one form; dd: the image URL). The details
+# dialog has OK / Back / Cancel; Back returns to the picker with the category
+# highlighted, Cancel (or Esc) aborts. With MENU_OS_BACK=1, Back on the first
+# picker level returns status 3.
+# Given an earlier answer (coming back from a later step), it reopens the last
+# OS dialog: the Windows/dd details, or the picker's last level.
+# Echoes `category|distro|version|imageName|lang|img`.
+menu_select_os_step() {
+    _st_cat=''; _st_distro=''; _st_ver=''; _st_name=''; _st_lang=''; _st_img=''
+    [ -n "${1:-}" ] && IFS='|' read -r _st_cat _st_distro _st_ver _st_name _st_lang _st_img <<EOF
+$1
+EOF
+    _st_resume_details=0
+    case "$_st_cat" in windows|dd) _st_resume_details=1 ;; esac
+    while :; do
+        if [ "$_st_resume_details" = 1 ]; then
+            _st_choice="$_st_cat|$_st_distro|$_st_ver"
+            _st_resume_details=0
+        else
+            _st_choice=$(menu_select_os "$_st_cat" "$_st_distro" "$_st_ver")
+            case $? in
+                0) ;;
+                3) return 3 ;;      # Back out of the picker (MENU_OS_BACK=1)
+                *) return 1 ;;
+            esac
+            _st_distro=''; _st_ver=''
+        fi
+        [ "${_st_choice%%|*}" = "$_st_cat" ] || { _st_name=''; _st_lang=''; _st_img=''; }
+        _st_cat=${_st_choice%%|*}
+        case "$_st_cat" in
+            windows)
+                _st_form=$(MENU_BACK=1 menu_dialog_form "Windows image" \
+                    "Image name" "${_st_name:-Windows 11 Pro}" "Language" "${_st_lang:-en-us}")
+                _st_rc=$?
+                _st_name=$(menu_form_field "$_st_form" 1)
+                _st_lang=$(menu_form_field "$_st_form" 2)
+                ;;
+            dd)
+                _st_img=$(MENU_BACK=1 menu_dialog_input "Disk image URL" "${_st_img:-https://}")
+                _st_rc=$?
+                ;;
+            *) _st_rc=0 ;;
+        esac
+        case $_st_rc in
+            0) printf '%s|%s|%s|%s\n' "$_st_choice" "$_st_name" "$_st_lang" "$_st_img"; return 0 ;;
+            3) continue ;;      # Back to the picker
+            *) return 1 ;;      # Cancel / Esc
         esac
     done
 }
@@ -456,16 +533,26 @@ menu_config_validate() {
 # ---------------------------------------------------------------------------
 
 # menu_dialog_input <title> <default> — prompt for a single line; echo the value.
+# MENU_BACK=1 (env) adds a Back button (status 3), as for menu_dialog_select.
 menu_dialog_input() {
     _title=$1; _default=${2:-}
     _f="$MENU_TMPDIR/input"
-    dialog --inputbox "$_title" 0 0 "$_default" 2>"$_f" >&3 || return 1
+    set -- --inputbox "$_title" 0 0 "$_default"
+    [ "${MENU_BACK:-0}" = 1 ] && set -- --extra-button --extra-label Back "$@"
+    dialog "$@" 2>"$_f" >&3
+    _rc=$?
+    case $_rc in
+        0) ;;
+        3) [ "${MENU_BACK:-0}" = 1 ] && return 3; return 1 ;;
+        *) return 1 ;;
+    esac
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$_f"
 }
 
 # menu_dialog_form <title> <label> <value> [<label> <value> ...]
 # One dialog with several labelled input fields; echoes the field values one per
 # line, in order (empty lines for empty fields). Field values are single-line.
+# MENU_BACK=1 (env) adds a Back button (status 3), as for menu_dialog_select.
 menu_dialog_form() {
     _title=$1; shift
     _f="$MENU_TMPDIR/form"
@@ -479,7 +566,9 @@ menu_dialog_form() {
     _fw=${MENU_FORM_WIDTH:-60}
     # Build the dialog call from variable references (values are never pasted
     # into the eval'd text, so quotes/backslashes in them are safe).
-    _cmd="dialog --form \"\$_title\" $((_fields + 7)) $((_x + _fw + 6)) $_fields"
+    _cmd="dialog"
+    [ "${MENU_BACK:-0}" = 1 ] && _cmd="$_cmd --extra-button --extra-label Back"
+    _cmd="$_cmd --form \"\$_title\" $((_fields + 7)) $((_x + _fw + 6)) $_fields"
     _i=1
     while [ "$#" -ge 2 ]; do
         eval "_lab_$_i=\$1; _val_$_i=\$2"
@@ -487,7 +576,13 @@ menu_dialog_form() {
         _i=$((_i + 1))
         shift 2
     done
-    eval "$_cmd" 2>"$_f" >&3 || return 1
+    eval "$_cmd" 2>"$_f" >&3
+    _rc=$?
+    case $_rc in
+        0) ;;
+        3) [ "${MENU_BACK:-0}" = 1 ] && return 3; return 1 ;;
+        *) return 1 ;;
+    esac
     cat "$_f"
 }
 
@@ -499,13 +594,16 @@ menu_form_field() {
 
 # menu_dialog_radiolist <title> <default-tag> [tag item ...]
 # Radio list (exactly one choice); echo the chosen tag. <default-tag> starts
-# selected (the first tag when empty).
+# selected (the first tag when empty). MENU_BACK=1 (env) adds a Back button
+# (status 3).
 menu_dialog_radiolist() {
     _title=$1; _default=${2:-}
     shift 2
     _f="$MENU_TMPDIR/radio"
     [ -n "$_default" ] || _default=$1
-    _cmd="dialog --radiolist \"\$_title\" 0 0 0"
+    _cmd="dialog"
+    [ "${MENU_BACK:-0}" = 1 ] && _cmd="$_cmd --extra-button --extra-label Back"
+    _cmd="$_cmd --radiolist \"\$_title\" 0 0 0"
     _i=1
     while [ "$#" -ge 2 ]; do
         eval "_rt_$_i=\$1; _ri_$_i=\$2"
@@ -514,7 +612,13 @@ menu_dialog_radiolist() {
         _i=$((_i + 1))
         shift 2
     done
-    eval "$_cmd" 2>"$_f" >&3 || return 1
+    eval "$_cmd" 2>"$_f" >&3
+    _rc=$?
+    case $_rc in
+        0) ;;
+        3) [ "${MENU_BACK:-0}" = 1 ] && return 3; return 1 ;;
+        *) return 1 ;;
+    esac
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' "$_f"
 }
 
@@ -591,125 +695,192 @@ $(disk_list)
 EOF
     [ "$#" -gt 0 ] || { echo "menu: no disks found; aborting to rescue" >&2; return 1; }
 
-    # One disk: take it (the wipe confirmation still shows its identity before
-    # anything is written). Several: radio list.
+    # The answers are collected in steps: disk -> OS -> credentials -> network
+    # -> proxy -> wipe confirmation. Every dialog after the first one shown has
+    # OK / Back / Cancel: Back returns to the previous dialog with the earlier
+    # answers kept, Cancel (or Esc) aborts the menu.
+    # One disk is taken without asking (the wipe confirmation still shows its
+    # identity before anything is written); several get a radio list.
     if [ "$#" -eq 2 ]; then
-        _chosen=$1
+        _chosen=$1; _disk_asked=0
     else
-        _chosen=$(menu_dialog_radiolist "Select the target disk (model | serial | size). It will be WIPED." "" "$@") || return 1
+        _chosen=''; _disk_asked=1
     fi
-    IFS='|' read -r _disk_id _disk_model _disk_serial _disk_size <<EOF
+    _os_choice=''; _os_cat=''
+    _user=${DEFAULT_USERNAME:-}; _pass=${DEFAULT_PASSWORD:-}; _ssh_key=${DEFAULT_SSH_KEY:-}
+    _ssh_port=${DEFAULT_SSH_PORT:-22}; _method=''
+    _net_mode=${DEFAULT_NETWORK_MODE:-dhcp}
+    case "$_net_mode" in dhcp|static) ;; *) _net_mode=dhcp ;; esac
+    _net_ipv4=${DEFAULT_NETWORK_IPV4:-}; _net_gateway=${DEFAULT_NETWORK_GATEWAY:-}; _net_dns=${DEFAULT_NETWORK_DNS:-}
+    _px_http=${DEFAULT_PROXY_HTTP:-}; _px_https=${DEFAULT_PROXY_HTTPS:-}; _px_all=${DEFAULT_PROXY_ALL:-}
+    _px_no=${DEFAULT_PROXY_NO:-}; _px_github=${DEFAULT_PROXY_GITHUB:-}
+    [ -n "$(menu_catalog_list)" ] || { echo "menu: OS catalog is empty" >&2; return 1; }
+
+    _step=disk
+    while :; do
+        case $_step in
+        disk)
+            # --- Target disk ---------------------------------------------
+            if [ "$_disk_asked" = 1 ]; then
+                _chosen=$(menu_dialog_radiolist "Select the target disk (model | serial | size). It will be WIPED." "$_chosen" "$@") || return 1
+            fi
+            IFS='|' read -r _disk_id _disk_model _disk_serial _disk_size <<EOF
 $(grep -F "$_chosen|" "$_disk_file" | head -n 1)
 EOF
-    [ -n "$_disk_id" ] || {
-        echo "menu: disk selection failed" >&2
-        echo "menu: chosen=[$_chosen]" >&2
-        echo "menu: disk_file=[$(cat "$_disk_file" 2>/dev/null)]" >&2
-        echo "menu: TERM=[${TERM:-unset}]" >&2
-        return 1
-    }
-
-    # --- Operating system ----------------------------------------------------
-    # Three levels: category -> distro -> version. A level with one choice is
-    # skipped; Cancel ("Back") on levels 2/3 returns to the previous level.
-    [ -n "$(menu_catalog_list)" ] || { echo "menu: OS catalog is empty" >&2; return 1; }
-    _os_choice=$(menu_select_os) || return 1
-    _os_cat=${_os_choice%%|*}
-    _os_rest=${_os_choice#*|}
-    _os_distro=${_os_rest%%|*}
-    _os_ver=${_os_rest#*|}
-
-    _os_image_name=''; _os_lang=''; _os_img=''
-    case "$_os_cat" in
-        windows)
-            _os_image_name=$(menu_dialog_input "Windows image name" "Windows 11 Pro") || return 1
-            _os_lang=$(menu_dialog_input "Windows language" "en-us") || return 1
+            [ -n "$_disk_id" ] || {
+                echo "menu: disk selection failed" >&2
+                echo "menu: chosen=[$_chosen]" >&2
+                echo "menu: disk_file=[$(cat "$_disk_file" 2>/dev/null)]" >&2
+                echo "menu: TERM=[${TERM:-unset}]" >&2
+                return 1
+            }
+            _step=os
             ;;
-        dd)
-            _os_img=$(menu_dialog_input "Disk image URL" "https://") || return 1
+        os)
+            # --- Operating system ----------------------------------------
+            # category -> distro -> version (a level with one choice is
+            # skipped), then the Windows/dd details. The OS type list has a
+            # Back button only when the disk list was shown before it.
+            _os_choice=$(MENU_OS_BACK=$_disk_asked menu_select_os_step "$_os_choice")
+            case $? in
+                0) ;;
+                3) _step=disk; continue ;;
+                *) return 1 ;;
+            esac
+            IFS='|' read -r _os_cat _os_distro _os_ver _os_image_name _os_lang _os_img <<EOF
+$_os_choice
+EOF
+            _step=creds
             ;;
-    esac
-
-    # --- Credentials ---------------------------------------------------------
-    # reinstall.sh takes a password OR an SSH key, never both. Windows uses only
-    # the password (for its account), so its form has no key field and the
-    # password is required. Other OSes pick the login method first (radio list)
-    # and then fill in only that field.
-    if [ "$_os_cat" = windows ]; then
-        _ssh_key=''
-        _f_user=${DEFAULT_USERNAME:-}; _f_pass=${DEFAULT_PASSWORD:-}; _f_port=${DEFAULT_SSH_PORT:-22}
-        while :; do
-            _form=$(menu_dialog_form "Credentials (Windows: password required; SSH keys are not supported)" \
-                "Username" "$_f_user" \
-                "Password" "$_f_pass" \
-                "SSH port" "$_f_port") || return 1
-            _user=$(menu_form_field "$_form" 1); _pass=$(menu_form_field "$_form" 2); _ssh_port=$(menu_form_field "$_form" 3)
-            [ -n "$_pass" ] && break
-            menu_msgbox "Windows needs a password.\nreinstall.sh cannot set up Windows with an SSH key."
-            _f_user=$_user; _f_pass=''; _f_port=$_ssh_port
-        done
-    else
-        # Pick the login method first (radio list), then fill in only that
-        # field: reinstall.sh accepts a password OR an SSH key, never both.
-        if [ -n "${DEFAULT_SSH_KEY:-}" ] || [ -z "${DEFAULT_PASSWORD:-}" ]; then _m_def=key; else _m_def=password; fi
-        _method=$(menu_dialog_radiolist "Login method for the new OS (reinstall.sh accepts only one)" "$_m_def" \
-            key "SSH public key" \
-            password "Password") || return 1
-        if [ "$_method" = password ]; then
-            _ssh_key=''
-            _form=$(menu_dialog_form "Credentials (password login)" \
-                "Username" "${DEFAULT_USERNAME:-}" \
-                "Password" "${DEFAULT_PASSWORD:-}" \
-                "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
+        creds)
+            # --- Credentials ---------------------------------------------
+            # reinstall.sh takes a password OR an SSH key, never both. Windows
+            # uses only the password (for its account), so its form has no key
+            # field and the password is required. Other OSes pick the login
+            # method first (radio list) and then fill in only that field.
+            if [ "$_os_cat" = windows ]; then
+                _form=$(MENU_BACK=1 menu_dialog_form "Credentials (Windows: password required; SSH keys are not supported)" \
+                    "Username" "$_user" \
+                    "Password" "$_pass" \
+                    "SSH port" "$_ssh_port")
+                case $? in
+                    0) ;;
+                    3) _step=os; continue ;;
+                    *) return 1 ;;
+                esac
+                _user=$(menu_form_field "$_form" 1); _pass=$(menu_form_field "$_form" 2); _ssh_port=$(menu_form_field "$_form" 3)
+                if [ -z "$_pass" ]; then
+                    menu_msgbox "Windows needs a password.\nreinstall.sh cannot set up Windows with an SSH key."
+                    continue
+                fi
+                _ssh_key=''
+                _step=net
+            else
+                _step=method
+            fi
+            ;;
+        method)
+            if [ -z "$_method" ]; then
+                if [ -n "${DEFAULT_SSH_KEY:-}" ] || [ -z "${DEFAULT_PASSWORD:-}" ]; then _method=key; else _method=password; fi
+            fi
+            _m=$(MENU_BACK=1 menu_dialog_radiolist "Login method for the new OS (reinstall.sh accepts only one)" "$_method" \
+                key "SSH public key" \
+                password "Password")
+            case $? in
+                0) _method=$_m ;;
+                3) _step=os; continue ;;
+                *) return 1 ;;
+            esac
+            _step=login
+            ;;
+        login)
+            if [ "$_method" = password ]; then
+                _form=$(MENU_BACK=1 menu_dialog_form "Credentials (password login)" \
+                    "Username" "$_user" \
+                    "Password" "$_pass" \
+                    "SSH port" "$_ssh_port")
+            else
+                _form=$(MENU_BACK=1 menu_dialog_form "Credentials (SSH key login)" \
+                    "Username" "$_user" \
+                    "SSH public key" "$_ssh_key" \
+                    "SSH port" "$_ssh_port")
+            fi
+            case $? in
+                0) ;;
+                3) _step=method; continue ;;
+                *) return 1 ;;
+            esac
             _user=$(menu_form_field "$_form" 1)
-            _pass=$(menu_form_field "$_form" 2)
+            if [ "$_method" = password ]; then
+                _pass=$(menu_form_field "$_form" 2)
+            else
+                _ssh_key=$(menu_form_field "$_form" 2)
+            fi
             _ssh_port=$(menu_form_field "$_form" 3)
-        else
-            _pass=''
-            _form=$(menu_dialog_form "Credentials (SSH key login)" \
-                "Username" "${DEFAULT_USERNAME:-}" \
-                "SSH public key" "${DEFAULT_SSH_KEY:-}" \
-                "SSH port" "${DEFAULT_SSH_PORT:-22}") || return 1
-            _user=$(menu_form_field "$_form" 1)
-            _ssh_key=$(menu_form_field "$_form" 2)
-            _ssh_port=$(menu_form_field "$_form" 3)
-        fi
-    fi
-
-    # --- Network -------------------------------------------------------------
-    _net_default=${DEFAULT_NETWORK_MODE:-dhcp}
-    case "$_net_default" in
-        dhcp|static) ;;
-        *) _net_default=dhcp ;;
-    esac
-    _net_mode=$(menu_dialog_select "Network mode" "$_net_default" dhcp "DHCP" static "Static") || return 1
-    _net_ipv4=''; _net_gateway=''; _net_dns=''
-    if [ "$_net_mode" = "static" ]; then
-        _net_ipv4=$(menu_dialog_input "IPv4 address (CIDR)" "${DEFAULT_NETWORK_IPV4:-}") || return 1
-        _net_gateway=$(menu_dialog_input "Gateway" "${DEFAULT_NETWORK_GATEWAY:-}") || return 1
-        _net_dns=$(menu_dialog_input "DNS server (optional)" "${DEFAULT_NETWORK_DNS:-}") || return 1
-    fi
-
-    # --- Proxy ---------------------------------------------------------------
-    # One form for all five fields (each may be left empty).
-    _form=$(menu_dialog_form "Proxy settings (leave a field empty to skip it)" \
-        "HTTP proxy" "${DEFAULT_PROXY_HTTP:-}" \
-        "HTTPS proxy" "${DEFAULT_PROXY_HTTPS:-}" \
-        "All-protocol proxy" "${DEFAULT_PROXY_ALL:-}" \
-        "No-proxy hosts (a,b)" "${DEFAULT_PROXY_NO:-}" \
-        "GitHub proxy mirror" "${DEFAULT_PROXY_GITHUB:-}") || return 1
-    _px_http=$(menu_form_field "$_form" 1)
-    _px_https=$(menu_form_field "$_form" 2)
-    _px_all=$(menu_form_field "$_form" 3)
-    _px_no=$(menu_form_field "$_form" 4)
-    _px_github=$(menu_form_field "$_form" 5)
-
-    # --- Full-wipe confirmation ---------------------------------------------
-    if menu_yesno "Wipe ALL data on:\n\n  ID:     $_disk_id\n  Model:  $_disk_model\n  Serial: $_disk_serial\n  Size:   $_disk_size\n\nThis is irreversible. Continue?"; then
-        _wipe=yes
-    else
-        _wipe=no
-    fi
+            _step=net
+            ;;
+        net)
+            # --- Network -------------------------------------------------
+            _nm=$(MENU_BACK=1 menu_dialog_select "Network mode" "$_net_mode" dhcp "DHCP" static "Static")
+            case $? in
+                0) _net_mode=$_nm ;;
+                3) if [ "$_os_cat" = windows ]; then _step=creds; else _step=login; fi; continue ;;
+                *) return 1 ;;
+            esac
+            if [ "$_net_mode" = static ]; then _step=static; else _step=proxy; fi
+            ;;
+        static)
+            _form=$(MENU_BACK=1 menu_dialog_form "Static network" \
+                "IPv4 address (CIDR)" "$_net_ipv4" \
+                "Gateway" "$_net_gateway" \
+                "DNS server (optional)" "$_net_dns")
+            case $? in
+                0) ;;
+                3) _step=net; continue ;;
+                *) return 1 ;;
+            esac
+            _net_ipv4=$(menu_form_field "$_form" 1)
+            _net_gateway=$(menu_form_field "$_form" 2)
+            _net_dns=$(menu_form_field "$_form" 3)
+            _step=proxy
+            ;;
+        proxy)
+            # --- Proxy ---------------------------------------------------
+            # One form for all five fields (each may be left empty).
+            _form=$(MENU_BACK=1 menu_dialog_form "Proxy settings (leave a field empty to skip it)" \
+                "HTTP proxy" "$_px_http" \
+                "HTTPS proxy" "$_px_https" \
+                "All-protocol proxy" "$_px_all" \
+                "No-proxy hosts (a,b)" "$_px_no" \
+                "GitHub proxy mirror" "$_px_github")
+            case $? in
+                0) ;;
+                3) if [ "$_net_mode" = static ]; then _step=static; else _step=net; fi; continue ;;
+                *) return 1 ;;
+            esac
+            _px_http=$(menu_form_field "$_form" 1)
+            _px_https=$(menu_form_field "$_form" 2)
+            _px_all=$(menu_form_field "$_form" 3)
+            _px_no=$(menu_form_field "$_form" 4)
+            _px_github=$(menu_form_field "$_form" 5)
+            _step=confirm
+            ;;
+        confirm)
+            # --- Full-wipe confirmation ----------------------------------
+            # Yes / Back / No. Back returns to the proxy form; No aborts.
+            MENU_BACK=1 menu_yesno "Wipe ALL data on:\n\n  ID:     $_disk_id\n  Model:  $_disk_model\n  Serial: $_disk_serial\n  Size:   $_disk_size\n\nThis is irreversible. Continue?"
+            case $? in
+                0) _wipe=yes ;;
+                3) _step=proxy; continue ;;
+                *) _wipe=no ;;
+            esac
+            break
+            ;;
+        esac
+    done
+    [ "$_os_cat" = windows ] && _ssh_key=''
+    [ "$_os_cat" != windows ] && [ "$_method" = password ] && _ssh_key=''
+    [ "$_os_cat" != windows ] && [ "$_method" = key ] && _pass=''
 
     _config=$(menu_config_emit \
         "$_disk_id" "$_disk_model" "$_disk_serial" "$_disk_size" \
@@ -729,7 +900,12 @@ EOF
 
 # menu_yesno <question> — dialog yes/no; return 0 on yes, 1 on no/cancel.
 menu_yesno() {
-    dialog --yesno "$1" 0 0 >&3
+    # MENU_BACK=1 (env) adds a Back button between Yes and No (status 3).
+    if [ "${MENU_BACK:-0}" = 1 ]; then
+        dialog --extra-button --extra-label Back --yesno "$1" 0 0 >&3
+    else
+        dialog --yesno "$1" 0 0 >&3
+    fi
 }
 
 # menu_msgbox <message> — show a dialog message box.

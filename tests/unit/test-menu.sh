@@ -416,6 +416,18 @@ pick CANCEL
 assert_return_fail "picker: Cancel on the category list aborts" "$PICK_RC"
 assert_eq "picker: abort emits nothing" "" "$PICK_OUT"
 
+# Resume (coming back from a later step): the last level that shows a dialog,
+# with the earlier answers highlighted.
+pick_resume() { : > "$PICK_LOG"; printf '%s\n' "$4" > "$PICK_ANSWERS"; PICK_OUT=$(menu_select_os "$1" "$2" "$3"); PICK_RC=$?; }
+pick_resume linux debian 12 12
+assert_eq "resume: debian -> version list" "linux|debian|12" "$PICK_OUT"
+assert_eq "resume: version list with the earlier version highlighted" "Select debian version|12|1" "$(cat "$PICK_LOG")"
+pick_resume linux nixos 26.05 nixos
+assert_eq "resume: single-version distro -> distro list" "Select linux distribution|nixos|1" "$(cat "$PICK_LOG")"
+pick_resume linux debian 12 "$(printf 'BACK\nalpine\n3.22')"
+assert_eq "resume: then another distro and version" "linux|alpine|3.22" "$PICK_OUT"
+assert_eq "resume: Back from the resumed version list -> distro list" "Select linux distribution|debian|1" "$(sed -n 2p "$PICK_LOG")"
+
 # ---------------------------------------------------------------------------
 # menu_dialog_form: one dialog --form for several fields (dialog stubbed).
 # ---------------------------------------------------------------------------
@@ -468,6 +480,198 @@ assert_eq "radiolist defaults to the first tag" "/dev/sda" "$out"
 printf '#!/bin/sh\nexit 1\n' > "$fakebin_form/dialog"
 PATH="$fakebin_form:$PATH" menu_dialog_radiolist "Disk" "" a b >/dev/null
 assert_return_fail "radiolist Cancel returns non-zero" "$?"
+
+# Back button on input boxes and forms (MENU_BACK=1): --extra-button, rc 3.
+cat > "$fakebin_form/dialog" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > "$FORM_ARGV"
+exit "${FAKE_RC:-0}"
+EOF
+chmod +x "$fakebin_form/dialog"
+for fn in input form; do
+    if [ "$fn" = input ]; then call='menu_dialog_input T d'; else call='menu_dialog_form T L v'; fi
+    (FAKE_RC=3 MENU_BACK=1 PATH="$fakebin_form:$PATH"; export FAKE_RC; eval "$call") >/dev/null; st=$?
+    assert_eq "$fn: Back returns 3" "3" "$st"
+    assert_eq "$fn: Back button is added" "--extra-button --extra-label Back" "$(sed -n '1,3p' "$FORM_ARGV" | tr '\n' ' ' | sed 's/ $//')"
+    (FAKE_RC=1 MENU_BACK=1 PATH="$fakebin_form:$PATH"; export FAKE_RC; eval "$call") >/dev/null; st=$?
+    assert_eq "$fn: Cancel returns 1" "1" "$st"
+    (FAKE_RC=0 PATH="$fakebin_form:$PATH"; export FAKE_RC; eval "$call") >/dev/null
+    assert_not_contains "$fn: no Back button without MENU_BACK" "--extra-button" "$(cat "$FORM_ARGV")"
+done
+unset FAKE_RC
+
+# menu_select_os_step: picker + Windows/dd details with Back to the picker.
+# Stubs replay answers from $STEP_ANSWERS: picker lines are `cat|distro|ver`,
+# details lines are a value (`a;b` = two form fields), BACK or CANCEL.
+STEP_ANSWERS="$tmpdir_pick/step"; STEP_LOG="$tmpdir_pick/steplog"
+step() {
+    printf '%s\n' "$@" > "$STEP_ANSWERS"; : > "$STEP_LOG"
+    STEP_OUT=$(
+        _next() { _a=$(sed -n 1p "$STEP_ANSWERS"); sed -i 1d "$STEP_ANSWERS"; }
+        _ans() { case "$_a" in BACK) return 3 ;; CANCEL) return 1 ;; esac; return 0; }
+        menu_select_os() { echo "picker default=[${1:-}]" >> "$STEP_LOG"; _next; _ans || return 1; printf '%s\n' "$_a"; }
+        menu_dialog_form() { echo "form $1 back=${MENU_BACK:-0}" >> "$STEP_LOG"; _next; _ans || return $?; printf '%s\n' "$_a" | tr ';' '\n'; }
+        menu_dialog_input() { echo "input $1 back=${MENU_BACK:-0}" >> "$STEP_LOG"; _next; _ans || return $?; printf '%s\n' "$_a"; }
+        menu_select_os_step
+    ); STEP_RC=$?
+}
+step 'windows|windows|any' 'Windows 11 Pro;en-us'
+assert_eq "step: windows image + lang from one form" "windows|windows|any|Windows 11 Pro|en-us|" "$STEP_OUT"
+assert_contains "step: windows form has a Back button" "form Windows image back=1" "$(cat "$STEP_LOG")"
+assert_eq "step: windows needs one details dialog" "1" "$(grep -c '^form' "$STEP_LOG")"
+step 'windows|windows|any' BACK 'linux|debian|13'
+assert_eq "step: Back from the windows form returns to the picker" "linux|debian|13|||" "$STEP_OUT"
+assert_contains "step: picker re-shown with windows highlighted" "picker default=[windows]" "$(cat "$STEP_LOG")"
+step 'windows|windows|any' CANCEL
+assert_return_fail "step: Cancel on the windows form aborts" "$STEP_RC"
+assert_eq "step: abort emits nothing" "" "$STEP_OUT"
+step 'dd|dd|any' 'https://example.com/a.raw'
+assert_eq "step: dd image URL" "dd|dd|any|||https://example.com/a.raw" "$STEP_OUT"
+assert_contains "step: dd URL input has a Back button" "input Disk image URL back=1" "$(cat "$STEP_LOG")"
+step 'dd|dd|any' BACK 'dd|dd|any' 'https://x/y|z.img'
+assert_eq "step: Back from the dd URL, then a URL with |" "dd|dd|any|||https://x/y|z.img" "$STEP_OUT"
+assert_contains "step: picker re-shown with dd highlighted" "picker default=[dd]" "$(cat "$STEP_LOG")"
+step 'linux|alpine|3.24'
+assert_eq "step: linux needs no details" "linux|alpine|3.24|||" "$STEP_OUT"
+assert_eq "step: linux shows no details dialog" "0" "$(grep -c '^form\|^input' "$STEP_LOG")"
+step CANCEL
+assert_return_fail "step: Cancel in the picker aborts" "$STEP_RC"
+
+# ---------------------------------------------------------------------------
+# menu_main walk-through: a scripted fake dialog answers every dialog. Each
+# answer line is `<rc> <value>`: rc 0 = OK/Yes, 3 = Back, 1 = Cancel/No; a
+# form value lists its fields separated by `;`. Every dialog is logged as
+# `<box> <title> back=<0|1>`.
+# ---------------------------------------------------------------------------
+main_dir="$tmpdir_pick/main"; mkdir -p "$main_dir/bin"
+cat > "$main_dir/bin/dialog" <<'EOF'
+#!/bin/sh
+back=0; box=''; title=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --extra-button) back=1 ;;
+        --extra-label|--default-item|--cancel-label) shift ;;
+        --menu|--form|--inputbox|--radiolist|--yesno|--msgbox) box=${1#--}; title=$2; break ;;
+    esac
+    shift
+done
+title=$(printf '%s' "$title" | head -n 1)
+echo "$box $title back=$back" >> "$MAIN_LOG"
+[ "$box" = msgbox ] && exit 0
+line=$(sed -n 1p "$MAIN_ANSWERS"); sed -i 1d "$MAIN_ANSWERS"
+[ -n "$line" ] || { echo "no answer left for: $box $title" >> "$MAIN_LOG"; exit 1; }
+rc=${line%% *}; val=${line#* }; [ "$val" = "$line" ] && val=''
+[ "$rc" = 0 ] && printf '%s\n' "$val" | tr ';' '\n' >&2
+exit "$rc"
+EOF
+chmod +x "$main_dir/bin/dialog"
+cat > "$main_dir/disk.sh" <<'EOF'
+disk_list() { printf '%s\n' $MAIN_DISKS; }
+disk_resolve_by_id() { echo "/dev/disk/by-id/virtio-$1"; }
+EOF
+MAIN_LOG="$main_dir/log"; MAIN_ANSWERS="$main_dir/answers"; export MAIN_LOG MAIN_ANSWERS
+main_run() { # answers... ; MAIN_DISKS = disk_list lines (name|model|serial|size)
+    : > "$MAIN_LOG"; printf '%s\n' "$@" > "$MAIN_ANSWERS"; rm -f "$main_dir/config.json"
+    MAIN_OUT=$(PATH="$main_dir/bin:$PATH" MENU_LIB_DISK="$main_dir/disk.sh" MENU_DEFAULTS=/nonexistent \
+        MAIN_DISKS="$MAIN_DISKS" sh -c '. "$1"; menu_main "$2"' sh "$MENU" "$main_dir/config.json" 2>&1); MAIN_RC=$?
+    MAIN_CFG=$(cat "$main_dir/config.json" 2>/dev/null)
+}
+MENU=$REPO_ROOT/stage0/payload/usr/local/sbin/menu
+export MAIN_DISKS
+
+# One disk; Back on every step, then finish: windows.
+MAIN_DISKS='vda||SN-A|16G'
+main_run \
+    '0 windows' \
+    '3' \
+    '0 windows' \
+    '0 Windows 11 Pro;en-us' \
+    '3' \
+    '0 Windows 11 Pro;en-us' \
+    '0 Administrator;Secret1!;22' \
+    '3' \
+    '0 Administrator;Secret1!;22' \
+    '0 static' \
+    '3' \
+    '0 static' \
+    '0 10.0.0.5/24;10.0.0.1;10.0.0.53' \
+    '3' \
+    '0 10.0.0.5/24;10.0.0.1;10.0.0.53' \
+    '0 http://p:3128;;;.cn;' \
+    '3' \
+    '0 http://p:3128;;;.cn;' \
+    '0'
+assert_return_ok "main: windows walk with Back on every step finishes" "$MAIN_RC"
+log=$(cat "$MAIN_LOG")
+assert_contains "main: one disk -> OS type list has no Back" "menu Select operating system type back=0" "$log"
+assert_contains "main: windows image form has Back" "form Windows image back=1" "$log"
+assert_contains "main: windows credentials form has Back" "form Credentials (Windows: password required; SSH keys are not supported) back=1" "$log"
+assert_contains "main: network mode has Back" "menu Network mode back=1" "$log"
+assert_contains "main: static network form has Back" "form Static network back=1" "$log"
+assert_contains "main: proxy form has Back" "form Proxy settings (leave a field empty to skip it) back=1" "$log"
+assert_contains "main: wipe confirmation has Back" "This is irreversible. Continue? back=1" "$log"
+assert_contains "main: Back from the windows credentials reopens the windows image form" \
+    "form Windows image back=1" "$(grep -A1 '^form Credentials (Windows' "$MAIN_LOG" | sed -n 2p)"
+assert_eq "main: Back from the windows image form re-shows the OS type list" "2" "$(grep -c '^menu Select operating system type' "$MAIN_LOG")"
+assert_eq "main: Back from the confirmation re-shows the proxy form" "3" "$(grep -c '^form Proxy settings' "$MAIN_LOG")"
+assert_contains "main: windows config os" '"category":"windows","distro":"windows","version":"any"' "$MAIN_CFG"
+assert_contains "main: windows image + lang kept" '"imageName":"Windows 11 Pro","lang":"en-us"' "$MAIN_CFG"
+assert_contains "main: static network kept" '"ipv4":"10.0.0.5/24"' "$MAIN_CFG"
+assert_contains "main: proxy kept" '"http":"http://p:3128"' "$MAIN_CFG"
+assert_not_contains "main: windows has no ssh key" '"sshKey"' "$MAIN_CFG"
+
+# Two disks: the OS type list gets Back (to the disk list). dd with Back on the
+# URL, a key login with Back to the method list, then No at the confirmation.
+MAIN_DISKS='vda|M1|SN-A|16G vdb|M2|SN-B|8G'
+main_run \
+    '0 /dev/disk/by-id/virtio-vdb' \
+    '3' \
+    '0 /dev/disk/by-id/virtio-vdb' \
+    '0 dd' \
+    '3' \
+    '0 dd' \
+    '0 https://example.com/a.raw' \
+    '0 key' \
+    '3' \
+    '0 password' \
+    '0 root;pw;22' \
+    '0 dhcp' \
+    '0 ;;;;' \
+    '1'
+assert_return_fail "main: No at the wipe confirmation aborts" "$MAIN_RC"
+log=$(cat "$MAIN_LOG")
+assert_contains "main: disk list has no Back (first dialog)" "radiolist Select the target disk (model | serial | size). It will be WIPED. back=0" "$log"
+assert_contains "main: several disks -> OS type list has Back" "menu Select operating system type back=1" "$log"
+assert_eq "main: Back from the OS type list re-shows the disk list" "2" "$(grep -c '^radiolist Select the target disk' "$MAIN_LOG")"
+assert_contains "main: dd URL input has Back" "inputbox Disk image URL back=1" "$log"
+assert_contains "main: login method list has Back" "radiolist Login method for the new OS (reinstall.sh accepts only one) back=1" "$log"
+assert_contains "main: Back from the key form re-shows the method list" "form Credentials (SSH key login) back=1" "$(grep -A1 '^radiolist Login method' "$MAIN_LOG")"
+assert_eq "main: abort writes no config" "" "$MAIN_CFG"
+
+# Same walk confirmed: config uses the second disk, dd URL and password only.
+main_run \
+    '0 /dev/disk/by-id/virtio-vdb' \
+    '0 dd' \
+    '0 https://example.com/a.raw' \
+    '0 password' \
+    '0 root;pw;22' \
+    '3' \
+    '0 root;pw;22' \
+    '0 dhcp' \
+    '0 ;;;;' \
+    '0'
+assert_return_ok "main: dd walk finishes" "$MAIN_RC"
+assert_eq "main: Back from network mode re-shows the password form" "2" "$(grep -c '^form Credentials (password login)' "$MAIN_LOG")"
+assert_contains "main: second disk chosen" '"id":"/dev/disk/by-id/virtio-vdb"' "$MAIN_CFG"
+assert_contains "main: dd image URL" '"img":"https://example.com/a.raw"' "$MAIN_CFG"
+assert_contains "main: password login" '"password":"pw"' "$MAIN_CFG"
+assert_not_contains "main: password login has no ssh key" '"sshKey"' "$MAIN_CFG"
+
+# Cancel in a later step aborts without a config.
+MAIN_DISKS='vda||SN-A|16G'
+main_run '0 linux' '0 alpine' '0 3.24' '0 key' '0 root;ssh-ed25519 AAAA k;22' '1'
+assert_return_fail "main: Cancel on network mode aborts" "$MAIN_RC"
+assert_eq "main: Cancel writes no config" "" "$MAIN_CFG"
 
 # ---------------------------------------------------------------------------
 # Summary

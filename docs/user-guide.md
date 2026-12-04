@@ -96,9 +96,9 @@ You pick an OS from the catalog (`os-catalog.json`) in up to three steps:
 2. **Distribution** (Linux only): one line per distribution with its available versions, for example `debian  versions: 9, 10, 11, 12, 13`.
 3. **Version**: the newest one is pre-selected.
 
-A step with a single choice is skipped: Windows and dd go straight to their prompts, and a distribution with one version (for example NixOS 26.05) skips the version list. Every step has **OK**, **Back** and **Cancel** buttons. In steps 2 and 3, Back returns to the previous step with your last choice highlighted. Cancel (or Esc) aborts the menu from any step; step 1 has no Back button.
+A step with a single choice is skipped: Windows and dd go straight to their details prompt, and a distribution with one version (for example NixOS 26.05) skips the version list. Every dialog has **OK**, **Back** and **Cancel** buttons, except the first one shown (the disk list when there are several disks, otherwise the OS type list), which has no Back. This covers the OS levels, the Windows and dd details, credentials, network, proxy and the wipe confirmation (**Yes** / **Back** / **No**). Back returns to the previous dialog with your earlier answers kept. Cancel (or Esc, or No at the wipe confirmation) aborts the menu.
 
-- **Windows**: you are then prompted for the image name (default `Windows 11 Pro`) and language (default `en-us`).
+- **Windows**: one form then asks for the image name (default `Windows 11 Pro`) and language (default `en-us`).
 - **BSD**: ready-made disk images written with `reinstall`'s `dd` mode, at the most recent releases when this catalog was last updated:
   - **FreeBSD** 15.1 (UFS, pre-selected), 15.1-zfs, 14.5: the official VM images (`*.raw.xz`). They boot on BIOS and UEFI and grow the root filesystem to the whole disk on first boot. Their console is the VGA screen, not the serial port.
   - **OpenBSD** 8.0-installer: `miniroot80.img`. OpenBSD publishes no preinstalled images, so this boots the **interactive OpenBSD installer** on the console; fetch the sets over HTTP and install onto the same disk.
@@ -129,7 +129,7 @@ The SSH key here is for the final OS. The stage0 **rescue** SSH shell uses a sep
 ### 4. Network
 
 - **DHCP** (default), or
-- **Static** — prompts for IPv4 address (CIDR), gateway, and an optional DNS server.
+- **Static** — one form asks for the IPv4 address (CIDR), gateway, and an optional DNS server.
 
 This choice is recorded in the deployment configuration. Note: stage1 and `reinstall` do not currently re-apply the operator-configured static IP (DHCP is the effective path during the install) — this is a known implementation gap. Stage0 itself brings up its boot interface before the menu appears (DHCP on `eth0` by default).
 
