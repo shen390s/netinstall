@@ -165,7 +165,7 @@ assert_eq "password + ssh key emits no config" "" "$OUT"
 # ---------------------------------------------------------------------------
 # (6) dhcp config round-trips (and omits static-only fields).
 # ---------------------------------------------------------------------------
-OUT=$(emit linux alpine 3.21 "" "" "" \
+OUT=$(emit linux alpine 3.25 "" "" "" \
     "" "" "" "" \
     dhcp "" "" "" \
     "" "" "" "" "" \
@@ -356,8 +356,8 @@ assert_contains "linux distros include debian" "debian" "$distros"
 assert_eq "linux distros are unique" "$(printf '%s\n' "$distros" | sort -u | wc -l)" "$(printf '%s\n' "$distros" | wc -l)"
 assert_not_contains "linux distros exclude windows" "windows" "$distros"
 assert_eq "windows has one distro" "windows" "$(menu_catalog_distros windows)"
-assert_eq "alpine versions oldest first" "3.21 3.22 3.23 3.24 " "$(menu_catalog_versions linux alpine | tr '\n' ' ')"
-assert_eq "distro label lists versions" "versions: 3.21, 3.22, 3.23, 3.24" "$(menu_distro_label linux alpine)"
+assert_eq "alpine versions oldest first" "3.22 3.23 3.24 3.25 " "$(menu_catalog_versions linux alpine | tr '\n' ' ')"
+assert_eq "distro label lists versions" "versions: 3.22, 3.23, 3.24, 3.25" "$(menu_distro_label linux alpine)"
 assert_contains "linux category label counts distros" "Linux (" "$(menu_category_label linux)"
 # Every picker result must be a real catalog entry.
 for t in $(menu_catalog_categories); do
@@ -396,7 +396,7 @@ assert_eq "picker: windows skips distro + version" "windows|windows|any" "$PICK_
 assert_eq "picker: windows needs one dialog" "1" "$(wc -l < "$PICK_LOG")"
 
 pick linux nixos
-assert_eq "picker: single-version distro skips level 3" "linux|nixos|26.05" "$PICK_OUT"
+assert_eq "picker: single-version distro skips level 3" "linux|nixos|26.11" "$PICK_OUT"
 
 pick linux debian BACK alpine 3.22
 assert_eq "picker: Back from versions returns to distros" "linux|alpine|3.22" "$PICK_OUT"
@@ -422,7 +422,7 @@ pick_resume() { : > "$PICK_LOG"; printf '%s\n' "$4" > "$PICK_ANSWERS"; PICK_OUT=
 pick_resume linux debian 12 12
 assert_eq "resume: debian -> version list" "linux|debian|12" "$PICK_OUT"
 assert_eq "resume: version list with the earlier version highlighted" "Select debian version|12|1" "$(cat "$PICK_LOG")"
-pick_resume linux nixos 26.05 nixos
+pick_resume linux nixos 26.11 nixos
 assert_eq "resume: single-version distro -> distro list" "Select linux distribution|nixos|1" "$(cat "$PICK_LOG")"
 pick_resume linux debian 12 "$(printf 'BACK\nalpine\n3.22')"
 assert_eq "resume: then another distro and version" "linux|alpine|3.22" "$PICK_OUT"

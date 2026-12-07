@@ -8,7 +8,7 @@
 # with only its first 400 KB zeroed, so the backup GPT and filesystem
 # signatures survive — the case that used to break stage0.
 #
-# It downloads and installs a real OS (Alpine 3.21 via reinstall.sh), so it
+# It downloads and installs a real OS (Alpine 3.25 via reinstall.sh), so it
 # takes 10-60 min per firmware and needs network access. It is SKIPPED (exit 3)
 # unless E2E_FULL_CHAIN=1. Needs KVM (TCG is far too slow) and root (run in the
 # privileged build container):
@@ -21,8 +21,8 @@
 #   E2E_FULL_CHAIN=1      enable the test
 #   E2E_FIRMWARE          firmware types to run (default "bios uefi")
 #   E2E_OS                final OS as "[category] distro version" from
-#                         os-catalog.json (default "alpine 3.21"; category
-#                         defaults to linux; e.g. "nixos 26.05",
+#                         os-catalog.json (default "alpine 3.25"; category
+#                         defaults to linux; e.g. "nixos 26.11",
 #                         "bsd freebsd 15.1")
 #   E2E_FINAL_MARKER      serial-console text that proves the final OS booted
 #                         (default "Welcome to <Distro>": Alpine, NixOS, ...)
@@ -105,7 +105,7 @@ ovmf_args() { # <vars copy path>  -> prints qemu args, or fails
 }
 
 # --- seed config (built with the menu's own emitter, so it tracks the schema) --
-set -- ${E2E_OS:-alpine 3.21}
+set -- ${E2E_OS:-alpine 3.25}
 # "distro version" (category linux) or "category distro version".
 if [ "$#" -ge 3 ]; then OS_CAT=$1; shift; else OS_CAT=linux; fi
 OS_DISTRO=$1; OS_VERSION=${2:-}

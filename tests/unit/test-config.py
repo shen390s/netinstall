@@ -307,7 +307,7 @@ def check_catalog_argv_syntax(catalog):
     assert by_key[("linux", "debian", "12")] == ["debian", "12"]
     assert by_key[("linux", "ubuntu", "24.04")] == ["ubuntu", "24.04"]
     assert by_key[("linux", "ubuntu", "24.04-minimal")] == ["ubuntu", "24.04", "--minimal"]
-    assert by_key[("linux", "alpine", "3.21")] == ["alpine", "3.21"]
+    assert by_key[("linux", "alpine", "3.25")] == ["alpine", "3.25"]
     assert by_key[("linux", "rocky", "9")] == ["rocky", "9"]
 
     windows_argv = by_key[("windows", "windows", "any")]

@@ -233,7 +233,7 @@ assert_eq "dry-run ends with forced reboot" \
 # ---------------------------------------------------------------------------
 REAL_MENU="$REPO_ROOT/stage0/payload/usr/local/sbin/menu"
 SEED="$tmpdir/seed.json"
-printf '%s\n' "{\"targetDisk\":{\"id\":\"/dev/vda\",\"model\":\"\",\"serial\":\"\",\"size\":\"16G\"},\"os\":{\"category\":\"linux\",\"distro\":\"alpine\",\"version\":\"3.21\",\"extra\":{}},\"network\":{\"mode\":\"dhcp\"}}" > "$SEED"
+printf '%s\n' "{\"targetDisk\":{\"id\":\"/dev/vda\",\"model\":\"\",\"serial\":\"\",\"size\":\"16G\"},\"os\":{\"category\":\"linux\",\"distro\":\"alpine\",\"version\":\"3.25\",\"extra\":{}},\"network\":{\"mode\":\"dhcp\"}}" > "$SEED"
 cat > "$stubs/follow" <<'EOF'
 #!/bin/sh
 printf 'follow:%s\n' "$1" >> "$MARKER"
