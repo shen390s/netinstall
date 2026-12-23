@@ -1,6 +1,8 @@
---- a/reinstall/reinstall.sh	2026-12-03 18:37:07.273075313 +0800
-+++ b/reinstall/reinstall.sh	2026-12-03 18:37:07.268537513 +0800
-@@ -580,7 +580,7 @@
+diff --git a/reinstall/reinstall.sh b/reinstall/reinstall.sh
+index 5d0b5ad..9042727 100644
+--- a/reinstall/reinstall.sh
++++ b/reinstall/reinstall.sh
+@@ -671,7 +671,7 @@ file_enhanced() {
          type="$(file -b $file | fix_file_type)"
          full_type="$type.$full_type"
          case "$type" in
@@ -9,7 +11,7 @@
              install_pkg "$type"
              $type -dc <"$file" | head -c 1048576 >"$file.inside"
              mv -f "$file.inside" "$file"
-@@ -2004,7 +2004,7 @@
+@@ -2141,7 +2141,7 @@ The current machine is $basearch, but it seems the ISO is for $iso_arch. Continu
      # shellcheck disable=SC2154
      setos_dd() {
          # raw 包含 vhd
@@ -18,7 +20,7 @@
  
          if is_efi; then
              install_pkg hexdump
-@@ -2021,7 +2021,11 @@
+@@ -2158,7 +2158,11 @@ The current machine is $basearch, but it seems the ISO is for $iso_arch. Continu
              # 仅打印前34个扇区 * 4096字节（按最大的算）
              # 每行128字节
              hexdump -n $((34 * 4096)) -e '128/1 "%02x" "\n"' -v "$tmp/img-test" >$tmp/img-test-hex
@@ -31,7 +33,7 @@
                  echo 'DD: Image is EFI.'
              else
                  echo 'DD: Image is not EFI.'
-@@ -4596,6 +4600,11 @@
+@@ -4774,6 +4778,11 @@ mod_initrd_alpine() {
          [ -d /sys/module/ipv6 ] || modprobe ipv6
          $(get_ip_conf_cmd)
          MAC_ADDRESS=1
@@ -43,7 +45,7 @@
          return
  EOF
  
-@@ -4614,6 +4623,17 @@
+@@ -4792,6 +4801,17 @@ EOF
          # wget --no-check-certificate -O \$sysroot/etc/local.d/trans.start $confhome/trans.sh
          cp /trans.sh \$sysroot/etc/local.d/trans.start
          chmod a+x \$sysroot/etc/local.d/trans.start
@@ -61,7 +63,7 @@
          ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
  
          # 配置 + 自定义驱动
-@@ -4685,6 +4705,56 @@
+@@ -4863,6 +4883,56 @@ This script is outdated, please download reinstall.sh again.
      curl -Lo $initrd_dir/initrd-network.sh $confhome/initrd-network.sh
      chmod a+x $initrd_dir/trans.sh $initrd_dir/initrd-network.sh
  
@@ -115,6 +117,6 @@
 +    sed -i 's|^\([[:space:]]*\)rc-service -q nix-daemon restart|\1[ -f /etc/profile.d/netinstall-proxy.sh ] \&\& cat /etc/profile.d/netinstall-proxy.sh >>/etc/conf.d/nix-daemon\n&|' \
 +        $initrd_dir/trans.sh
 +
-     # security 源也改用南京大学镜像
-     insert_into_file $initrd_dir/trans.sh after 'Modify Ubuntu' <<'EOF'
-         if is_in_china; then
+     # 用户指定主机名/DNS 由 trans.sh / initrd-network.sh / debian.cfg 原生处理，
+     # 这里只通过 extra_* 内核参数传值，不再注入修改上游脚本
+ 

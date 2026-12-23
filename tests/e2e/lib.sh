@@ -105,11 +105,17 @@ e2e_build_artifacts() {
 }
 
 # e2e_extract_initramfs <initrd> <dir>
-# Extract an initramfs (gzip-compressed or plain cpio) into <dir>.
+# Extract an initramfs (gzip-compressed or plain cpio) into <dir>. The stage0
+# payload ships as /stage0.apkovl.tar.gz inside it (stage0.files), which
+# initramfs-init unpacks over the live root at boot; do the same here so the
+# tree matches the booted system.
 e2e_extract_initramfs() {
     _initrd=$1; _dir=$2
     mkdir -p "$_dir" || return 1
-    ( cd "$_dir" && (zcat "$_initrd" 2>/dev/null || cat "$_initrd") | cpio -idmu 2>/dev/null )
+    ( cd "$_dir" && (zcat "$_initrd" 2>/dev/null || cat "$_initrd") | cpio -idmu 2>/dev/null ) || return 1
+    if [ -f "$_dir/stage0.apkovl.tar.gz" ]; then
+        tar -xzf "$_dir/stage0.apkovl.tar.gz" -C "$_dir" || return 1
+    fi
 }
 
 # --- booting under QEMU (TCG) ----------------------------------------------
