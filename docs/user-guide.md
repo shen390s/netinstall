@@ -192,7 +192,8 @@ If a step fails, the orchestrator drops to an interactive rescue shell (`exec sh
 
 ## Troubleshooting
 
-- **Secure Boot must be off.** The Alpine kernel and the GRUB/iPXE boot chain are unsigned. Disable Secure Boot (or provide a signed boot path) or the machine will refuse to boot stage0/stage1.
+- **Secure Boot must be off.** The Alpine kernel and the GRUB/iPXE boot chain are unsigned. Disable Secure Boot (or provide a signed boot path) or the machine will refuse to boot stage0/stage1. With Secure Boot on, UEFI firmware rejects GRUB before it prints anything, so the boot fails silently while the same image boots fine under BIOS.
+  - **Proxmox VE:** a VM with OVMF (UEFI) gets an EFI disk with "Pre-Enroll keys" ticked by default, which enrolls the Microsoft keys and turns Secure Boot on. Either recreate the EFI disk with "Pre-Enroll keys" unticked, or press Esc at the VM's boot splash and set Device Manager → Secure Boot Configuration → Attempt Secure Boot to off, then save and reset. SeaBIOS VMs are not affected.
 - **Network reachability for downloads.** A full boot to the interactive menu requires a reachable Alpine apk repository at boot (so `initramfs-init` can install `alpine-base` before `switch_root`). Stage1's `reinstall` also needs to reach the Alpine repositories / distro mirrors / GitHub to download the final OS. Confirm the machine has working DNS and egress, or a correctly configured proxy.
 - **Confirm the disk identity.** Always double-check the model/serial/size shown in the confirmation dialog — the wipe is irreversible and targets the disk pinned by `/dev/disk/by-id`.
 - **Static IP must include CIDR and gateway.** If you choose Static, provide the IPv4 address in CIDR form (e.g. `192.168.1.10/24`) and a gateway, or stage0 network bring-up fails and drops to rescue.
