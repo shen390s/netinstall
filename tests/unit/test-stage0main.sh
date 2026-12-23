@@ -277,6 +277,13 @@ STAGE0_MENU="$stubs/menu"
 stage0_main > /dev/null 2>&1
 assert_eq "without a seed the menu runs first" "menu" "$(sed -n 2p "$MARKER")"
 
+# stage0_config_disk_id must find targetDisk.id even when another field on the
+# same line carries a non-UTF-8 byte (a raw SCSI VPD serial once did: \200\024).
+printf '{"targetDisk":{"id":"/dev/sda","model":"QEMU HARDDISK","serial":"\200\024QM00005","size":"64G"}}\n' \
+    > "$tmpdir/badbyte.json"
+_id=$(LC_ALL=C.UTF-8 stage0_config_disk_id "$tmpdir/badbyte.json")
+assert_eq "stage0_config_disk_id tolerates a non-UTF-8 byte on the line" "/dev/sda" "$_id"
+
 rm -rf "$tmpdir"
 
 # ---------------------------------------------------------------------------

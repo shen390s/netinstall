@@ -117,7 +117,9 @@ stage0_net_up() {
 stage0_config_disk_id() {
     _cfg=${1:-}
     [ -n "$_cfg" ] && [ -r "$_cfg" ] || return 1
-    _id=$(sed -n 's/.*"targetDisk":{"id":"\([^"]*\)".*/\1/p' "$_cfg" | head -n 1)
+    # LC_ALL=C: a stray non-UTF-8 byte elsewhere on the line (e.g. in a disk
+    # serial) must not stop `.*` from matching.
+    _id=$(LC_ALL=C sed -n 's/.*"targetDisk":{"id":"\([^"]*\)".*/\1/p' "$_cfg" | head -n 1)
     [ -n "$_id" ] || return 1
     printf '%s\n' "$_id"
     return 0

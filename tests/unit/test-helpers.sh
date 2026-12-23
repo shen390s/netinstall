@@ -154,13 +154,19 @@ rm -rf "$tmpdir"
 # disk_serial_from_sysfs reads the kernel's own serial (VPD page 0x80 for SCSI,
 # the "serial" attribute for ATA/NVMe), bypassing lsblk's udev dependency.
 sroot=$(mktemp -d) || exit 1
-mkdir -p "$sroot/sda/device" "$sroot/nvme0n1/device" "$sroot/sdb/device"
-printf 'drive-scsi0\n' > "$sroot/sda/device/vpd_pg80"
+mkdir -p "$sroot/sda/device" "$sroot/sdc/device" "$sroot/nvme0n1/device" "$sroot/sdb/device"
+# Real VPD page 0x80 layout: 4-byte header (00 80 00 len), then the serial
+# space-padded to len bytes — as QEMU's scsi-hd exposes it under Proxmox.
+printf '\000\200\000\024QM00005             ' > "$sroot/sda/device/vpd_pg80"
+printf '\000\200\000\013drive-scsi0' > "$sroot/sdc/device/vpd_pg80"
 printf 'S465NX0M123456\n' > "$sroot/nvme0n1/device/serial"
 
 _sr=$(disk_serial_from_sysfs sda "$sroot"); st=$?
 assert_return_ok "disk_serial_from_sysfs reads VPD page 0x80" "$st"
-assert_eq "disk_serial_from_sysfs VPD value" "drive-scsi0" "$_sr"
+assert_eq "disk_serial_from_sysfs VPD value skips the page header" "QM00005" "$_sr"
+
+_sr=$(disk_serial_from_sysfs sdc "$sroot"); st=$?
+assert_eq "disk_serial_from_sysfs VPD value without padding" "drive-scsi0" "$_sr"
 
 _sr=$(disk_serial_from_sysfs nvme0n1 "$sroot"); st=$?
 assert_return_ok "disk_serial_from_sysfs reads serial attribute" "$st"
@@ -174,7 +180,7 @@ assert_eq "disk_serial_from_sysfs missing serial emits nothing" "" "$_sr"
 _fill_in=$(printf 'sda|QEMU HARDDISK||128G\nnvme0n1|Samsung||1T\nsdb|WDC|WD123|2T\n')
 _fill_out=$(disk_fill_serial "$_fill_in" "$sroot")
 _fill_expected=$(cat <<'EOF'
-sda|QEMU HARDDISK|drive-scsi0|128G
+sda|QEMU HARDDISK|QM00005|128G
 nvme0n1|Samsung|S465NX0M123456|1T
 sdb|WDC|WD123|2T
 EOF

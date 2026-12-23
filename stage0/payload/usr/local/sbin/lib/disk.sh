@@ -47,13 +47,23 @@ disk_enumerate() {
 # SCSI disks expose it as the VPD page 0x80 unit serial number; ATA/NVMe disks
 # expose it as the "serial" attribute. lsblk's SERIAL column can be empty in a
 # system without udev (it prefers ID_SERIAL), so read the kernel's own value.
+#
+# vpd_pg80 is the raw VPD page: a 4-byte header (peripheral byte, page code
+# 0x80, 2-byte length) and then the serial, space-padded. The header must be
+# skipped: its 0x80 is invalid UTF-8 (musl sed then matches nothing on the
+# config line) and its length byte is a control character (invalid JSON). Only
+# printable ASCII is kept, and surrounding blanks are trimmed.
 disk_serial_from_sysfs() {
     _name=${1:-}
     _root=${2:-/sys/block}
     [ -n "$_name" ] || return 1
     for _f in "$_root/$_name/device/vpd_pg80" "$_root/$_name/device/serial"; do
         [ -r "$_f" ] || continue
-        _s=$(sed 's/[[:space:]]*$//' "$_f" 2>/dev/null)
+        case "$_f" in
+            */vpd_pg80) _s=$(tail -c +5 "$_f" 2>/dev/null | LC_ALL=C tr -cd ' -~') ;;
+            *)          _s=$(LC_ALL=C tr -cd ' -~' < "$_f" 2>/dev/null) ;;
+        esac
+        _s=$(printf '%s' "$_s" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
         [ -n "$_s" ] && { printf '%s\n' "$_s"; return 0; }
     done
     return 1
