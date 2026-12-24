@@ -235,6 +235,19 @@ else
     assert_eq "patch adds exactly its + lines" "$expected_added" "$added"
     assert_eq "patch removes exactly its - lines" "$expected_removed" "$removed"
 
+    # (d2) confhome is pinned to reinstall/VERSION. reinstall.sh downloads
+    #     trans.sh, initrd-network.sh and its helper files from $confhome (or
+    #     $confhome_cn in China) at run time and aborts when trans.sh lacks its
+    #     SCRIPT_VERSION, so an unpinned `main` breaks every built image on the
+    #     next upstream change. A reinstall bump must update this pin too.
+    _ver=$(tr -d '[:space:]' < "$REPO_ROOT/reinstall/VERSION")
+    assert_eq "confhome pinned to reinstall/VERSION" \
+        "confhome=https://raw.githubusercontent.com/bin456789/reinstall/$_ver" \
+        "$(grep '^confhome=' "$patch_tmp/reinstall/reinstall.sh")"
+    assert_eq "confhome_cn pinned to reinstall/VERSION" \
+        "confhome_cn=https://cnb.cool/bin456789/reinstall/-/git/raw/$_ver" \
+        "$(grep '^confhome_cn=' "$patch_tmp/reinstall/reinstall.sh")"
+
     # (e) trans.sh runs as an OpenRC local.d script (clean environment): the
     #     patch saves the proxy to profile.d and sources it in trans.start, and
     #     keeps cache.nixos.org as a fallback after the China nix mirror.

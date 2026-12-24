@@ -1,7 +1,18 @@
 diff --git a/reinstall/reinstall.sh b/reinstall/reinstall.sh
-index 5d0b5ad..9042727 100644
+index 5d0b5ad..6ef28a0 100644
 --- a/reinstall/reinstall.sh
 +++ b/reinstall/reinstall.sh
+@@ -6,8 +6,8 @@
+ # alpine 默认没有 bash，因此 shebang 用 sh，再 exec 切换到 bash
+ 
+ set -eE
+-confhome=https://raw.githubusercontent.com/bin456789/reinstall/main
+-confhome_cn=https://cnb.cool/bin456789/reinstall/-/git/raw/main
++confhome=https://raw.githubusercontent.com/bin456789/reinstall/f34723233e315b88db0e8e79bd830740743f8bc0
++confhome_cn=https://cnb.cool/bin456789/reinstall/-/git/raw/f34723233e315b88db0e8e79bd830740743f8bc0
+ # confhome_cn=https://www.ghproxy.cc/https://raw.githubusercontent.com/bin456789/reinstall/main
+ 
+ # 国内软件源镜像主机，可用 --mirror 覆盖
 @@ -671,7 +671,7 @@ file_enhanced() {
          type="$(file -b $file | fix_file_type)"
          full_type="$type.$full_type"
