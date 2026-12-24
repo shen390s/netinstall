@@ -38,6 +38,12 @@ STAGE1_INSTALL_ADAPTER=${STAGE1_INSTALL_ADAPTER:-/usr/local/sbin/reinstall-adapt
 STAGE1_INSTALL_PROXY_LIB=${STAGE1_INSTALL_PROXY_LIB:-/usr/local/sbin/lib/proxy.sh}
 STAGE1_INSTALL_OS_CATALOG=${STAGE1_INSTALL_OS_CATALOG:-/etc/netinstall/os-catalog.json}
 STAGE1_INSTALL_SEEDS=${STAGE1_INSTALL_SEEDS:-/etc/netinstall/seeds}
+# NIC firmware for stage1 (setup-disk installs linux-firmware-none). stage0's
+# initramfs carries these via mkinitfs's network feature, but stage1 boots from
+# the disk with an empty /lib/firmware. Realtek r8169 (RTL8168/8111/8125) and
+# Broadcom bnx2/bnx2x need them to bring the link up reliably. Space-separated
+# apk package names; empty disables the step.
+STAGE1_INSTALL_FIRMWARE=${STAGE1_INSTALL_FIRMWARE-linux-firmware-rtl_nic linux-firmware-bnx2 linux-firmware-bnx2x}
 NETINSTALL_CONFIG=${NETINSTALL_CONFIG:-/etc/netinstall/config.json}
 
 # stage1_install_plan <sysroot> [config]
@@ -100,9 +106,23 @@ stage1_install_run() {
     fi
     printf '%s\n' "$_plan" | sh -e || return $?
     stage1_install_services "$_sysroot"
+    stage1_install_firmware "$_sysroot"
     stage1_install_ssh "$_sysroot" "$_config"
 }
 
+# stage1_install_firmware <sysroot>
+# Install the NIC firmware packages in STAGE1_INSTALL_FIRMWARE into stage1 with
+# apk --root (stage0's network and repositories are up at this point). Best
+# effort: a missing package or an unreachable repository is reported but never
+# fails the install, since most NICs (virtio, Intel, e1000) need no firmware.
+stage1_install_firmware() {
+    _sr=$1
+    [ -n "$STAGE1_INSTALL_FIRMWARE" ] || return 0
+    # shellcheck disable=SC2086
+    apk --root "$_sr" --no-cache add $STAGE1_INSTALL_FIRMWARE >/dev/null 2>&1 \
+        || echo "stage1-install: could not install NIC firmware ($STAGE1_INSTALL_FIRMWARE) into $_sr" >&2
+    return 0
+}
 
 # stage1_install_services <sysroot>
 # Enable Alpine's standard OpenRC services in stage1 (what setup-alpine and a

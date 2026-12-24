@@ -210,6 +210,11 @@ EOF
 printf 'patch %s\n' "$*" >> "$FAKE_LOG"
 EOF
     chmod +x "$fakebin/patch"
+    cat > "$fakebin/apk" <<'EOF'
+#!/bin/sh
+printf 'apk %s\n' "$*" >> "$FAKE_LOG"
+EOF
+    chmod +x "$fakebin/apk"
     export FAKE_LOG="$fakelog"
 
     rm -rf "$sysroot"; mkdir -p "$sysroot"
@@ -246,6 +251,22 @@ EOF
     [ -L "$sysroot/etc/runlevels/default/local" ] \
         && pass "wrapper created the local runlevel symlink" \
         || fail "wrapper created the local runlevel symlink" "missing $sysroot/etc/runlevels/default/local"
+    assert_contains "wrapper installs NIC firmware into the sysroot" \
+        "apk --root $sysroot --no-cache add linux-firmware-rtl_nic linux-firmware-bnx2 linux-firmware-bnx2x" \
+        "$(cat "$fakelog")"
+
+    # STAGE1_INSTALL_FIRMWARE='' disables the firmware step.
+    : > "$fakelog"
+    STAGE1_INSTALL_FIRMWARE='' stage1_install_firmware "$sysroot"
+    assert_eq "empty STAGE1_INSTALL_FIRMWARE skips apk" "" "$(cat "$fakelog")"
+
+    # A failing apk (no repo) is reported but does not fail the install.
+    printf '#!/bin/sh\nexit 1\n' > "$fakebin/apk"
+    PATH="$fakebin:$PATH"
+    stage1_install_firmware "$sysroot" 2>"$tmpdir/fw.err"; st=$?
+    PATH=$old_path
+    assert_return_ok "firmware install failure is best effort" "$st"
+    assert_contains "firmware install failure is reported" "could not install NIC firmware" "$(cat "$tmpdir/fw.err")"
 
     rm -rf "$fakebin"
 }
