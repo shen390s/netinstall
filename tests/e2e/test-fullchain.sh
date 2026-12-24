@@ -32,6 +32,7 @@
 #   E2E_TIMEOUT           seconds per firmware run (default 3600)
 #   E2E_DISK_IMAGE        start from a copy of this disk image (e.g. a disk with
 #                         an installed OS) instead of the dirty-GPT fixture
+#   E2E_NIC               QEMU NIC model (default virtio-net-pci; e.g. e1000)
 #   E2E_OVMF_CODE + E2E_OVMF_VARS, or E2E_OVMF (combined image)  UEFI firmware
 #   E2E_KEEP=1            keep the work dir (logs, disk images) for debugging
 #
@@ -221,7 +222,7 @@ run_chain() {
             -display none -monitor none \
             -chardev file,id=ser0,path="$_log",append=on -serial chardev:ser0 \
             $_fwargs "$@" \
-            -nic user,model=virtio-net-pci >> "$WORK/qemu-$_fw.out" 2>&1 &
+            -nic user,model="${E2E_NIC:-virtio-net-pci}" >> "$WORK/qemu-$_fw.out" 2>&1 &
         QEMU_PID=$!
     }
     _phase=1

@@ -99,7 +99,32 @@ stage1_install_run() {
         return 0
     fi
     printf '%s\n' "$_plan" | sh -e || return $?
+    stage1_install_services "$_sysroot"
     stage1_install_ssh "$_sysroot" "$_config"
+}
+
+
+# stage1_install_services <sysroot>
+# Enable Alpine's standard OpenRC services in stage1 (what setup-alpine and a
+# plain initramfs-init boot set up). setup-disk copies stage0's runtime
+# runlevels, which lack them: with an empty sysinit runlevel nothing loads the
+# drivers for the present hardware (hwdrivers/mdev), so a NIC whose driver is
+# not in the initramfs (e1000, igb, r8169, ...; virtio_net is) has no eth0 and
+# the firstboot install never gets a network. A link is added only when the
+# init script exists in the sysroot. Best effort; never fails the install.
+stage1_install_services() {
+    _sr=$1
+    for _rs in \
+        sysinit:devfs sysinit:dmesg sysinit:mdev sysinit:hwdrivers \
+        boot:modules boot:sysctl boot:hostname boot:bootmisc boot:syslog \
+        shutdown:mount-ro shutdown:killprocs shutdown:savecache; do
+        _lvl=${_rs%%:*}; _svc=${_rs#*:}
+        [ -e "$_sr/etc/init.d/$_svc" ] || continue
+        mkdir -p "$_sr/etc/runlevels/$_lvl"
+        ln -sf "/etc/init.d/$_svc" "$_sr/etc/runlevels/$_lvl/$_svc" \
+            || echo "stage1-install: could not enable $_svc ($_lvl)" >&2
+    done
+    return 0
 }
 
 # stage1_install_json_str <file> <key>

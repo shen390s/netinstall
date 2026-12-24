@@ -258,6 +258,33 @@ else
         "stage1_install_plan/stage1_install_run undefined; behavioural tests skipped"
 fi
 
+# stage1_install_services enables the standard boot services whose init script
+# exists (hwdrivers is what loads a non-virtio NIC driver), and skips the rest.
+if type stage1_install_services >/dev/null 2>&1; then
+    svcroot="$tmpdir/svcroot"
+    mkdir -p "$svcroot/etc/init.d"
+    for _s in devfs dmesg mdev hwdrivers modules sysctl hostname bootmisc mount-ro killprocs savecache; do
+        : > "$svcroot/etc/init.d/$_s"
+    done
+    stage1_install_services "$svcroot"; st=$?
+    assert_return_ok "stage1_install_services succeeds" "$st"
+    for _l in sysinit/devfs sysinit/dmesg sysinit/mdev sysinit/hwdrivers boot/modules \
+              boot/sysctl boot/hostname boot/bootmisc shutdown/mount-ro shutdown/killprocs shutdown/savecache; do
+        if [ "$(readlink "$svcroot/etc/runlevels/$_l")" = "/etc/init.d/${_l#*/}" ]; then
+            pass "stage1_install_services enables $_l"
+        else
+            fail "stage1_install_services enables $_l" "missing $svcroot/etc/runlevels/$_l"
+        fi
+    done
+    if [ -e "$svcroot/etc/runlevels/boot/syslog" ] || [ -L "$svcroot/etc/runlevels/boot/syslog" ]; then
+        fail "stage1_install_services skips a service with no init script" "boot/syslog linked"
+    else
+        pass "stage1_install_services skips a service with no init script"
+    fi
+else
+    fail "stage1-install defines stage1_install_services" "undefined"
+fi
+
 rm -rf "$tmpdir"
 
 # ---------------------------------------------------------------------------
