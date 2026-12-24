@@ -608,12 +608,12 @@ assert_contains "main: windows image form has Back" "form Windows image back=1" 
 assert_contains "main: windows credentials form has Back" "form Credentials (Windows: password required; SSH keys are not supported) back=1" "$log"
 assert_contains "main: network mode has Back" "menu Network mode back=1" "$log"
 assert_contains "main: static network form has Back" "form Static network back=1" "$log"
-assert_contains "main: proxy form has Back" "form Proxy settings (leave a field empty to skip it) back=1" "$log"
+assert_contains "main: proxy form has Back" "form Proxy and package mirror (leave a field empty to skip it) back=1" "$log"
 assert_contains "main: wipe confirmation has Back" "This is irreversible. Continue? back=1" "$log"
 assert_contains "main: Back from the windows credentials reopens the windows image form" \
     "form Windows image back=1" "$(grep -A1 '^form Credentials (Windows' "$MAIN_LOG" | sed -n 2p)"
 assert_eq "main: Back from the windows image form re-shows the OS type list" "2" "$(grep -c '^menu Select operating system type' "$MAIN_LOG")"
-assert_eq "main: Back from the confirmation re-shows the proxy form" "3" "$(grep -c '^form Proxy settings' "$MAIN_LOG")"
+assert_eq "main: Back from the confirmation re-shows the proxy form" "3" "$(grep -c '^form Proxy and package mirror' "$MAIN_LOG")"
 assert_contains "main: windows config os" '"category":"windows","distro":"windows","version":"any"' "$MAIN_CFG"
 assert_contains "main: windows image + lang kept" '"imageName":"Windows 11 Pro","lang":"en-us"' "$MAIN_CFG"
 assert_contains "main: static network kept" '"ipv4":"10.0.0.5/24"' "$MAIN_CFG"
@@ -672,6 +672,45 @@ MAIN_DISKS='vda||SN-A|16G'
 main_run '0 linux' '0 alpine' '0 3.24' '0 key' '0 root;ssh-ed25519 AAAA k;22' '1'
 assert_return_fail "main: Cancel on network mode aborts" "$MAIN_RC"
 assert_eq "main: Cancel writes no config" "" "$MAIN_CFG"
+
+# Package mirror: checked before the wipe confirmation. A bad hostname and an
+# unreachable mirror each show a message and re-show the form; a working one
+# lands in the config.
+MAIN_DISKS='vda||SN-A|16G'
+MIRROR_LOG="$main_dir/mirror.log"; : > "$MIRROR_LOG"
+cat > "$main_dir/bin/fake-fetch" <<'EOF'
+#!/bin/sh
+echo "$1" >> "$MIRROR_LOG"
+case "$1" in *//up.example.org/*) exit 0 ;; esac
+exit 1
+EOF
+chmod +x "$main_dir/bin/fake-fetch"
+MENU_MIRROR_FETCH="$main_dir/bin/fake-fetch"; export MENU_MIRROR_FETCH MIRROR_LOG
+main_run '0 linux' '0 alpine' '0 3.24' '0 key' '0 root;ssh-ed25519 AAAA k;22' '0 dhcp' \
+    '0 ;;;;;http://up.example.org' \
+    '0 ;;;;;down.example.org' \
+    '0 ;;;;;up.example.org' \
+    '0'
+assert_return_ok "main: mirror walk finishes" "$MAIN_RC"
+assert_eq "main: bad and unreachable mirrors re-show the form" "3" "$(grep -c '^form Proxy and package mirror' "$MAIN_LOG")"
+assert_eq "main: each rejected mirror gets a message" "2" "$(grep -c '^msgbox' "$MAIN_LOG")"
+assert_eq "main: a non-hostname mirror is not fetched" "0" "$(grep -c 'http://http:' "$MIRROR_LOG")"
+assert_contains "main: mirror check fetches the Alpine index" \
+    "http://up.example.org/alpine/latest-stable/main/x86_64/APKINDEX.tar.gz" "$(cat "$MIRROR_LOG")"
+assert_contains "main: working mirror lands in the config" '"mirror":"up.example.org"' "$MAIN_CFG"
+unset MENU_MIRROR_FETCH
+
+# menu_config_emit: the optional 25th answer is the mirror; a non-hostname is
+# refused, and the 24-answer form emits no mirror.
+_emit24() { menu_config_emit /dev/vda "" SN 16G linux alpine 3.24 "" "" "" root "" "ssh-ed25519 K" 22 dhcp "" "" "" "" "" "" "" "" yes "$@"; }
+out=$(_emit24 2>/dev/null)
+assert_not_contains "emit: no mirror without the 25th answer" '"mirror"' "$out"
+out=$(_emit24 mirror.example.org 2>/dev/null)
+assert_contains "emit: mirror as a top-level key" '"mirror":"mirror.example.org"' "$out"
+_emit24 'mirror.example.org:8080' >/dev/null 2>&1
+assert_return_fail "emit: mirror with a port is refused" "$?"
+_emit24 'http://mirror.example.org' >/dev/null 2>&1
+assert_return_fail "emit: mirror with a scheme is refused" "$?"
 
 # ---------------------------------------------------------------------------
 # Summary

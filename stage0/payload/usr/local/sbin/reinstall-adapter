@@ -239,6 +239,19 @@ map_config_to_reinstall() {
     [ -n "$_web_port" ] && _argv="$_argv --web-port $_web_port"
     [ -n "$_frpc_config" ] && _argv="$_argv --frpc-config $(adapter_shell_quote "$_frpc_config")"
 
+    # Package mirror (a LAN pull-through cache with the nju.edu.cn layout).
+    # reinstall.sh takes a bare hostname only; anything else is dropped with a
+    # warning rather than failing the install, which then uses its defaults.
+    _mirror=$(adapter_json_get_str "$_cfg" mirror)
+    if [ -n "$_mirror" ]; then
+        if printf '%s\n' "$_mirror" | grep -Eqx '[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+'; then
+            _argv="$_argv --mirror $(adapter_shell_quote "$_mirror")"
+        else
+            echo "reinstall-adapter: warning: mirror [$_mirror] is not a bare hostname; ignoring it" >&2
+            _mirror=''
+        fi
+    fi
+
     printf '%s\n' "$_argv"
 
     # Proxy env block (http_proxy/https_proxy/all_proxy/no_proxy/github_proxy).
@@ -257,6 +270,8 @@ map_config_to_reinstall() {
         _sep=' '
     done
     IFS=$_old_ifs
+    # The mirror is a LAN host: reach it directly, never through the proxy.
+    [ -n "$_mirror" ] && _no_proxy_args="$_no_proxy_args$_sep$_mirror"
 
     # shellcheck disable=SC2086
     proxy_exports "$_proxy_http" "$_proxy_https" "$_proxy_all" "$_proxy_github" $_no_proxy_args

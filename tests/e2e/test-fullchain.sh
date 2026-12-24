@@ -29,6 +29,8 @@
 #   E2E_ALPINE_MIRROR     ALPINE_MIRROR for the test image (default: build default)
 #   E2E_BSD_MIRROR        BSD_MIRROR for the test image (bsd catalog images)
 #   E2E_PROXY_HTTP/HTTPS/ALL/NO/GITHUB  proxy written into the seed config
+#   E2E_REINSTALL_MIRROR  package mirror host written into the seed config
+#                         (reinstall.sh --mirror; e.g. a boot-cache host)
 #   E2E_TIMEOUT           seconds per firmware run (default 3600)
 #   E2E_DISK_IMAGE        start from a copy of this disk image (e.g. a disk with
 #                         an installed OS) instead of the dirty-GPT fixture
@@ -127,7 +129,7 @@ SEED="$WORK/seed.json"
         root e2e-test-pass "" 22 \
         dhcp "" "" "" \
         "${E2E_PROXY_HTTP:-}" "${E2E_PROXY_HTTPS:-}" "${E2E_PROXY_ALL:-}" "${E2E_PROXY_NO:-}" "${E2E_PROXY_GITHUB:-}" \
-        yes
+        yes "${E2E_REINSTALL_MIRROR:-}"
 ) > "$SEED" 2>"$WORK/seed.err" || { e2e_fail "could not emit the seed config: $(cat "$WORK/seed.err")"; exit 1; }
 e2e_info "seed config: $(cat "$SEED")"
 

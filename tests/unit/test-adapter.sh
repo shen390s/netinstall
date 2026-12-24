@@ -159,6 +159,18 @@ assert_contains "both password and key: warning logged" "accepts only one, using
 argv=$(adapter_argv "$f_dd")
 assert_eq "map(dd) argv" "dd --img https://example.com/alpine.raw" "$argv"
 
+# Package mirror: --mirror <host>, and the host joins no_proxy (it is a LAN
+# cache, reached directly). A non-hostname is dropped with a warning.
+f_mirror="$tmpdir/mirror.json"
+sed 's/}$/,"mirror":"mirror.example.org"}/' "$f_proxy" > "$f_mirror"
+assert_eq "map(mirror) argv" "debian 12 --mirror mirror.example.org" "$(adapter_argv "$f_mirror")"
+assert_contains "map(mirror) host joins no_proxy" "no_proxy=localhost,127.0.0.1,mirror.example.org" "$(adapter_env "$f_mirror")"
+f_mirror_bad="$tmpdir/mirror-bad.json"
+sed 's/}$/,"mirror":"http:\/\/m.example.org:8080"}/' "$f_linux_debian" > "$f_mirror_bad"
+argv=$(map_config_to_reinstall "$f_mirror_bad" 2>"$tmpdir/mirror-bad.err" | sed -n 1p)
+assert_eq "map(bad mirror) dropped" "debian 12" "$argv"
+assert_contains "map(bad mirror) warned" "is not a bare hostname" "$(cat "$tmpdir/mirror-bad.err")"
+
 # ---------------------------------------------------------------------------
 # 2. unsupported OS
 # ---------------------------------------------------------------------------
@@ -247,6 +259,9 @@ else
     assert_eq "confhome_cn pinned to reinstall/VERSION" \
         "confhome_cn=https://cnb.cool/bin456789/reinstall/-/git/raw/$_ver" \
         "$(grep '^confhome_cn=' "$patch_tmp/reinstall/reinstall.sh")"
+    assert_contains "Alpine boot files follow --mirror" \
+        '[ -n "$mirror_custom" ] && boot_mirror=http://$cn_mirror/alpine/v$releasever' \
+        "$(cat "$patch_tmp/reinstall/reinstall.sh")"
 
     # (e) trans.sh runs as an OpenRC local.d script (clean environment): the
     #     patch saves the proxy to profile.d and sources it in trans.start, and

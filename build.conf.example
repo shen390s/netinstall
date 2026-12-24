@@ -40,6 +40,15 @@ DEFAULT_PROXY_ALL=''
 DEFAULT_PROXY_NO=''
 DEFAULT_PROXY_GITHUB=''
 
+# --- Package mirror for reinstall (menu prompt) ------------------------------
+# Bare hostname of a mirror with the mirror.nju.edu.cn path layout, passed to
+# reinstall.sh as --mirror: in practice a LAN pull-through cache in front of
+# nju. Pre-fills "Package mirror host" in the proxy form; the menu checks it
+# answers before the wipe confirmation. The installed OS keeps it in its
+# package sources, so clear it for a machine that will leave the LAN.
+# e.g. mirror.shenrs.eu
+DEFAULT_MIRROR=''
+
 
 # --- Package mirror (build setting, not a menu prompt) ------------------------
 # Alpine mirror base URL used by stage0 at boot (alpine_repo=) and, through the

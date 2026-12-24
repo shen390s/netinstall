@@ -124,6 +124,11 @@
         "githubProxy": { "type": "string" }
       }
     },
+    "mirror": {
+      "type": "string",
+      "description": "Package mirror host passed to reinstall.sh as --mirror (bare hostname, nju.edu.cn path layout, e.g. a LAN pull-through cache). Optional; the installed OS keeps it in its package sources.",
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+    },
     "access": {
       "type": "object",
       "description": "Observability/rescue access. Optional.",

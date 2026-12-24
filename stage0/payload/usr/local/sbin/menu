@@ -62,6 +62,29 @@ menu_json_get_str() {
 # Core: validation of individual answers
 # ---------------------------------------------------------------------------
 
+# menu_validate_mirror <host>
+# Return 0 when <host> is a bare hostname (what reinstall.sh --mirror accepts:
+# no scheme, no port, no path, at least one dot).
+menu_validate_mirror() {
+    printf '%s\n' "${1:-}" | grep -Eqx '[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+'
+}
+
+# menu_mirror_check <host>
+# Return 0 when the mirror answers for the Alpine index reinstall's install
+# environment always needs. Runs before the wipe confirmation: with --mirror,
+# reinstall.sh stops on a missing mirror path in stage1, after the disk is gone.
+# Direct (no proxy): the mirror is a LAN cache, and stage1 reaches it directly.
+# MENU_MIRROR_FETCH overrides the fetch command (tests).
+menu_mirror_check() {
+    _url="http://$1/alpine/latest-stable/main/x86_64/APKINDEX.tar.gz"
+    if [ -n "${MENU_MIRROR_FETCH:-}" ]; then
+        $MENU_MIRROR_FETCH "$_url"
+    else
+        env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY -u all_proxy \
+            wget -q -T 15 -O /dev/null "$_url" 2>/dev/null
+    fi
+}
+
 # menu_validate_disk <id> <model> <serial> <size>
 # Return 0 if the disk has an essential identity: a /dev/ device path — either a
 # stable /dev/disk/by-id/... path when the disk exposes a serial/WWN, or a plain
@@ -298,7 +321,10 @@ EOF
 #   <username> <password> <ssh_key> <ssh_port> \
 #   <net_mode> <net_ipv4> <net_gateway> <net_dns> \
 #   <proxy_http> <proxy_https> <proxy_all> <proxy_no_proxy_csv> <proxy_github> \
-#   <wipe_confirmed>
+#   <wipe_confirmed> [<mirror_host>]
+#
+# <mirror_host> (optional 25th answer) is the package mirror passed to
+# reinstall.sh as --mirror: a bare hostname, or empty for none.
 #
 # Emits a DeploymentConfig JSON object on stdout and returns 0 when the answers
 # are valid AND the operator confirmed the full wipe. Otherwise emits nothing on
@@ -307,8 +333,8 @@ EOF
 #   1 — invalid answers (MENU_WIPE_GUARD=confirmed)
 # Never writes to any block device.
 menu_config_emit() {
-    [ "$#" -eq 24 ] || {
-        echo "menu: expected 24 answers, got $#" >&2
+    [ "$#" -eq 24 ] || [ "$#" -eq 25 ] || {
+        echo "menu: expected 24 or 25 answers, got $#" >&2
         MENU_WIPE_GUARD=unconfirmed
         return 1
     }
@@ -320,6 +346,7 @@ menu_config_emit() {
     _net_mode=${15}; _net_ipv4=${16}; _net_gateway=${17}; _net_dns=${18}
     _px_http=${19}; _px_https=${20}; _px_all=${21}; _px_no=${22}; _px_github=${23}
     _wipe=${24}
+    _mirror=${25:-}
 
     # 1) Full-wipe confirmation gate — highest-priority safety check.
     case "$_wipe" in
@@ -381,6 +408,10 @@ menu_config_emit() {
     if [ "$_os_cat" = windows ]; then
         [ -z "$_ssh_key" ] || { echo "menu: windows does not support an ssh key; set a password" >&2; return 1; }
         [ -n "$_pass" ] || { echo "menu: windows requires a password" >&2; return 1; }
+    fi
+    if [ -n "$_mirror" ] && ! menu_validate_mirror "$_mirror"; then
+        echo "menu: mirror must be a bare hostname (e.g. mirror.example.org) [$_mirror]" >&2
+        return 1
     fi
 
     # 5) Assemble the JSON object.
@@ -454,6 +485,7 @@ menu_config_emit() {
     [ -n "$_creds_json" ] && _json="$_json,$_creds_json"
     _json="$_json,$_net_json"
     [ -n "$_px_json" ] && _json="$_json,$_px_json"
+    [ -n "$_mirror" ] && _json="$_json,\"mirror\":\"$(menu_json_escape "$_mirror")\""
     _json="$_json}"
 
     printf '%s\n' "$_json"
@@ -714,6 +746,7 @@ EOF
     _net_ipv4=${DEFAULT_NETWORK_IPV4:-}; _net_gateway=${DEFAULT_NETWORK_GATEWAY:-}; _net_dns=${DEFAULT_NETWORK_DNS:-}
     _px_http=${DEFAULT_PROXY_HTTP:-}; _px_https=${DEFAULT_PROXY_HTTPS:-}; _px_all=${DEFAULT_PROXY_ALL:-}
     _px_no=${DEFAULT_PROXY_NO:-}; _px_github=${DEFAULT_PROXY_GITHUB:-}
+    _mirror=${DEFAULT_MIRROR:-}
     [ -n "$(menu_catalog_list)" ] || { echo "menu: OS catalog is empty" >&2; return 1; }
 
     _step=disk
@@ -845,14 +878,16 @@ EOF
             _step=proxy
             ;;
         proxy)
-            # --- Proxy ---------------------------------------------------
-            # One form for all five fields (each may be left empty).
-            _form=$(MENU_BACK=1 menu_dialog_form "Proxy settings (leave a field empty to skip it)" \
+            # --- Proxy and package mirror --------------------------------
+            # One form for all six fields (each may be left empty). The
+            # mirror is checked here, before the wipe confirmation.
+            _form=$(MENU_BACK=1 menu_dialog_form "Proxy and package mirror (leave a field empty to skip it)" \
                 "HTTP proxy" "$_px_http" \
                 "HTTPS proxy" "$_px_https" \
                 "All-protocol proxy" "$_px_all" \
                 "No-proxy hosts (a,b)" "$_px_no" \
-                "GitHub proxy mirror" "$_px_github")
+                "GitHub proxy mirror" "$_px_github" \
+                "Package mirror host" "$_mirror")
             case $? in
                 0) ;;
                 3) if [ "$_net_mode" = static ]; then _step=static; else _step=net; fi; continue ;;
@@ -863,6 +898,17 @@ EOF
             _px_all=$(menu_form_field "$_form" 3)
             _px_no=$(menu_form_field "$_form" 4)
             _px_github=$(menu_form_field "$_form" 5)
+            _mirror=$(menu_form_field "$_form" 6)
+            if [ -n "$_mirror" ]; then
+                if ! menu_validate_mirror "$_mirror"; then
+                    dialog --msgbox "Package mirror must be a bare hostname, e.g. mirror.example.org (no http://, port or path)." 0 0 >&3
+                    continue
+                fi
+                if ! menu_mirror_check "$_mirror"; then
+                    dialog --msgbox "Package mirror $_mirror does not answer:\n\nhttp://$_mirror/alpine/latest-stable/main/x86_64/APKINDEX.tar.gz\n\nFix or clear the field. Nothing has been written to disk." 0 0 >&3
+                    continue
+                fi
+            fi
             _step=confirm
             ;;
         confirm)
@@ -888,7 +934,7 @@ EOF
         "$_user" "$_pass" "$_ssh_key" "$_ssh_port" \
         "$_net_mode" "$_net_ipv4" "$_net_gateway" "$_net_dns" \
         "$_px_http" "$_px_https" "$_px_all" "$_px_no" "$_px_github" \
-        "$_wipe") || {
+        "$_wipe" "$_mirror") || {
         echo "menu: aborting — wipe not confirmed or config invalid" >&2
         return 1
     }

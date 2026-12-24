@@ -71,6 +71,7 @@ You can pre-fill several stage0 menu prompts at build time so operators don't ha
 | `DEFAULT_PROXY_ALL` | All-protocol proxy | empty |
 | `DEFAULT_PROXY_NO` | No-proxy hosts (comma-separated) | empty |
 | `DEFAULT_PROXY_GITHUB` | GitHub proxy mirror | empty |
+| `DEFAULT_MIRROR` | Package mirror host (`reinstall.sh --mirror`) | empty |
 
 `build.sh` bakes these into the stage0 image as `/etc/netinstall/defaults.conf`, and the menu sources that file to pre-fill the prompts. Any field left empty still has to be filled in (or skipped) by the operator. `DEFAULT_PASSWORD` and the proxy values are stored in plaintext inside the image, so treat `build.conf` as a secret.
 
@@ -79,6 +80,8 @@ You can pre-fill several stage0 menu prompts at build time so operators don't ha
 `ALPINE_MIRROR` (in `build.conf`, or as an environment variable to `build.sh`) sets the Alpine mirror the image installs packages from, for example `ALPINE_MIRROR=http://mirror.nju.edu.cn/alpine`. It replaces the `https://dl-cdn.alpinelinux.org/alpine` base of the `alpine_repo=` boot argument in both the ISO's `grub.cfg` and the netboot `menu.ipxe`. Stage0 writes its `/etc/apk/repositories` from that argument and `setup-disk` copies it into stage1, so the same mirror serves both stage0's boot-time packages and stage1's install. Empty keeps the default CDN. Use it when the CDN is slow from your network: `setup-disk` downloads the stage1 kernel and packages, and a slow mirror is the most common reason stage0 appears to hang at "Installing system".
 
 `BSD_MIRROR` does the same for the BSD disk images. Give it a mirror base with the standard layout (`<base>/freebsd/`, `<base>/OpenBSD/`, `<base>/opnsense/`), for example `BSD_MIRROR=https://mirror.nju.edu.cn`. The image's `os-catalog.json` then points the FreeBSD, OpenBSD and OPNsense URLs at it; the repo catalog keeps the official URLs. From mainland China the official servers can be 20-80x slower (tens to a few hundred KB/s for a 636 MB FreeBSD image).
+
+The **Package mirror host** field in the menu's proxy form (pre-filled from `DEFAULT_MIRROR`) is what `reinstall.sh` itself downloads from. It is passed as `--mirror <host>`: a bare hostname with the `mirror.nju.edu.cn` path layout, in practice a LAN pull-through cache in front of nju (for example `mirror.shenrs.eu`). With it, the Alpine install environment (kernel, initramfs, modloop), the distro installers, packages and cloud images all come from that host, and the host is added to `no_proxy`. The menu fetches `http://<host>/alpine/latest-stable/main/x86_64/APKINDEX.tar.gz` before the wipe confirmation and refuses to go on if it fails, because `reinstall.sh` would otherwise stop in stage1 after the disk is already wiped. The installed OS keeps the mirror in its package sources, so leave the field empty for a machine that will leave the LAN. For a full cache, also point `ALPINE_MIRROR` and `BSD_MIRROR` at the same host (`http://<host>/alpine`, `http://<host>`).
 
 ## The stage0 menu
 
