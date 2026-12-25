@@ -284,6 +284,27 @@ printf '{"targetDisk":{"id":"/dev/sda","model":"QEMU HARDDISK","serial":"\200\02
 _id=$(LC_ALL=C.UTF-8 stage0_config_disk_id "$tmpdir/badbyte.json")
 assert_eq "stage0_config_disk_id tolerates a non-UTF-8 byte on the line" "/dev/sda" "$_id"
 
+# The menu's mirror replaces the .../alpine/ base in stage0's apk repositories
+# (setup-disk copies that file into stage1); other lines stay. A mirror apk
+# cannot read restores the boot file.
+repos="$tmpdir/repositories"
+printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.21/main' 'http://mirror.nju.edu.cn/alpine/v3.21/community' '/media/cdrom/apks' > "$repos"
+printf '{"targetDisk":{"id":"/dev/vda"},"mirror":"mirror.example.org"}\n' > "$tmpdir/mcfg.json"
+assert_eq "stage0_config_mirror reads the mirror" "mirror.example.org" "$(stage0_config_mirror "$tmpdir/mcfg.json")"
+assert_eq "stage0_config_mirror without a mirror is empty" "" "$(stage0_config_mirror "$tmpdir/badbyte.json")"
+STAGE0_APK_REPOS="$repos" STAGE0_APK_UPDATE=true stage0_apk_use_mirror mirror.example.org 2>/dev/null
+assert_eq "apk repositories point at the mirror" \
+    "http://mirror.example.org/alpine/v3.21/main
+http://mirror.example.org/alpine/v3.21/community
+/media/cdrom/apks" "$(cat "$repos")"
+cp "$repos" "$repos.want"
+printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.21/main' > "$repos"
+STAGE0_APK_REPOS="$repos" STAGE0_APK_UPDATE=false stage0_apk_use_mirror down.example.org 2>"$tmpdir/apk.err"
+assert_eq "an unusable mirror restores the boot repositories" "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" "$(cat "$repos")"
+assert_contains "an unusable mirror is reported" "keeping the boot repositories" "$(cat "$tmpdir/apk.err")"
+STAGE0_APK_REPOS="$repos" STAGE0_APK_UPDATE=false stage0_apk_use_mirror ''
+assert_eq "no mirror leaves the repositories alone" "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" "$(cat "$repos")"
+
 rm -rf "$tmpdir"
 
 # ---------------------------------------------------------------------------

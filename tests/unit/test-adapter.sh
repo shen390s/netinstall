@@ -171,6 +171,19 @@ argv=$(map_config_to_reinstall "$f_mirror_bad" 2>"$tmpdir/mirror-bad.err" | sed 
 assert_eq "map(bad mirror) dropped" "debian 12" "$argv"
 assert_contains "map(bad mirror) warned" "is not a bare hostname" "$(cat "$tmpdir/mirror-bad.err")"
 
+# With a mirror, the BSD images come from it (same layout as BSD_MIRROR).
+f_bsd_mirror="$tmpdir/bsd-mirror.json"
+printf '%s\n' '{"targetDisk":{"id":"/dev/vda","model":"","serial":"","size":"16G"},"os":{"category":"bsd","distro":"freebsd","version":"15.1-zfs","extra":{}},"credentials":{"sshKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample"},"network":{"mode":"dhcp"},"mirror":"mirror.example.org"}' > "$f_bsd_mirror"
+assert_eq "map(bsd + mirror) image from the mirror" \
+    "dd --img https://mirror.example.org/freebsd/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-zfs.raw.xz --ssh-key 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample' --mirror mirror.example.org" \
+    "$(adapter_argv "$f_bsd_mirror")"
+sed 's/"distro":"freebsd","version":"15.1-zfs"/"distro":"openbsd","version":"8.0-installer"/' "$f_bsd_mirror" > "$tmpdir/obsd-mirror.json"
+assert_contains "map(openbsd + mirror) image from the mirror" \
+    "--img https://mirror.example.org/OpenBSD/8.0/amd64/miniroot80.img" "$(adapter_argv "$tmpdir/obsd-mirror.json")"
+sed 's/,"mirror":"mirror.example.org"//' "$f_bsd_mirror" > "$tmpdir/bsd-nomirror.json"
+assert_contains "map(bsd, no mirror) keeps the official host" \
+    "--img https://download.freebsd.org/" "$(adapter_argv "$tmpdir/bsd-nomirror.json")"
+
 # ---------------------------------------------------------------------------
 # 2. unsupported OS
 # ---------------------------------------------------------------------------
@@ -402,6 +415,16 @@ assert_contains "mirror package site reaches the bootstrap" "CORE_PACKAGESITE=ht
 assert_contains "no proxy configured leaves a no-op line" ": no proxy configured" "$ud"
 ADAPTER_OS_CATALOG="$REPO_ROOT/stage0/payload/etc/netinstall/os-catalog.json"
 export ADAPTER_OS_CATALOG
+
+# The menu's mirror does the same at run time, image and package site both.
+f_opn3="$tmpdir/opnsense3.json"
+sed 's/}$/,"mirror":"mirror.example.org"}/' "$f_opn2" > "$f_opn3"
+argv=$(adapter_argv "$f_opn3")
+assert_contains "config mirror serves the opnsense base image" \
+    "--img https://mirror.example.org/freebsd/releases/VM-IMAGES/" "$argv"
+seed_dir=$(printf '%s\n' "$argv" | sed -n 's/.*--cloud-data \([^ ]*\).*/\1/p')
+ud=$(seed_script "$seed_dir")
+assert_contains "config mirror package site reaches the bootstrap" "CORE_PACKAGESITE=https://mirror.example.org/opnsense CORE_ABI=" "$ud"
 
 # A missing template fails the mapping (no argv).
 out=$(ADAPTER_SEED_DIR="$tmpdir/none" map_config_to_reinstall "$f_opn" 2>/dev/null); st=$?

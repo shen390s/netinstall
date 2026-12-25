@@ -190,6 +190,27 @@ map_config_to_reinstall() {
     _lang=$(adapter_json_get_str "$_cfg" lang)
     _img=$(adapter_json_get_str "$_cfg" img)
 
+    # Package mirror (a LAN pull-through cache with the nju.edu.cn layout).
+    # reinstall.sh takes a bare hostname only; anything else is dropped with a
+    # warning rather than failing the install, which then uses its defaults.
+    _mirror=$(adapter_json_get_str "$_cfg" mirror)
+    if [ -n "$_mirror" ] && ! printf '%s\n' "$_mirror" | grep -Eqx '[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+'; then
+        echo "reinstall-adapter: warning: mirror [$_mirror] is not a bare hostname; ignoring it" >&2
+        _mirror=''
+    fi
+    # The BSD images live on the projects' own servers, which reinstall's
+    # --mirror does not cover. The mirror has the same layout as the build's
+    # BSD_MIRROR (<host>/freebsd/, /OpenBSD/, /opnsense/), so rewrite the
+    # catalog's official hosts to it, the OPNsense seed's package site too.
+    # A catalog already rewritten at build time (BSD_MIRROR) has no official
+    # host left and is kept as built.
+    if [ -n "$_mirror" ] && [ "$_cat" = bsd ]; then
+        _argv_body=$(printf '%s\n' "$_argv_body" | sed \
+            -e "s#https://download.freebsd.org/#https://$_mirror/freebsd/#g" \
+            -e "s#https://cdn.openbsd.org/pub/OpenBSD/#https://$_mirror/OpenBSD/#g" \
+            -e "s#https://pkg.opnsense.org/#https://$_mirror/opnsense/#g")
+    fi
+
     # Build the argv: catalog positional args + flags, then credentials/access.
     _argv=''
     _sep=''
@@ -239,18 +260,8 @@ map_config_to_reinstall() {
     [ -n "$_web_port" ] && _argv="$_argv --web-port $_web_port"
     [ -n "$_frpc_config" ] && _argv="$_argv --frpc-config $(adapter_shell_quote "$_frpc_config")"
 
-    # Package mirror (a LAN pull-through cache with the nju.edu.cn layout).
-    # reinstall.sh takes a bare hostname only; anything else is dropped with a
-    # warning rather than failing the install, which then uses its defaults.
-    _mirror=$(adapter_json_get_str "$_cfg" mirror)
-    if [ -n "$_mirror" ]; then
-        if printf '%s\n' "$_mirror" | grep -Eqx '[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+'; then
-            _argv="$_argv --mirror $(adapter_shell_quote "$_mirror")"
-        else
-            echo "reinstall-adapter: warning: mirror [$_mirror] is not a bare hostname; ignoring it" >&2
-            _mirror=''
-        fi
-    fi
+    # Package mirror: validated above; passed through as --mirror.
+    [ -n "$_mirror" ] && _argv="$_argv --mirror $(adapter_shell_quote "$_mirror")"
 
     printf '%s\n' "$_argv"
 

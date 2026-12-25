@@ -125,6 +125,40 @@ stage0_config_disk_id() {
     return 0
 }
 
+# stage0_config_mirror <config>
+# Print the confirmed package mirror host ("mirror"), or nothing.
+stage0_config_mirror() {
+    [ -r "${1:-}" ] || return 0
+    LC_ALL=C sed -n 's/.*"mirror":"\([^"]*\)".*/\1/p' "$1" | head -n 1
+}
+
+# stage0_apk_use_mirror <host>
+# Point stage0's apk repositories at the menu's package mirror (nju layout,
+# <host>/alpine/<version>/<repo>), so setup-disk installs stage1 from it, the
+# file setup-disk copies into stage1 carries it, and stage1-install's and
+# reinstall's apk calls in stage1 use it too. Stage0's own boot packages were
+# already fetched from alpine_repo= (the build's ALPINE_MIRROR) before the
+# menu ran. Only lines with an .../alpine/ base are rewritten, as http (Alpine
+# fetches its own packages over http; they are signed). When apk cannot read
+# the rewritten index, the original file is restored: the install then goes on
+# from the boot repository rather than failing. STAGE0_APK_REPOS and
+# STAGE0_APK_UPDATE override the file and the check (tests).
+stage0_apk_use_mirror() {
+    _host=${1:-}
+    _repos=${STAGE0_APK_REPOS:-/etc/apk/repositories}
+    [ -n "$_host" ] && [ -f "$_repos" ] || return 0
+    grep -q '/alpine/' "$_repos" || return 0
+    cp "$_repos" "$_repos.boot" || return 0
+    sed -i "s#^[a-z]*://[^/]*/\(.*/\)\{0,1\}alpine/#http://$_host/alpine/#" "$_repos"
+    if ${STAGE0_APK_UPDATE:-apk update} >/dev/null 2>&1; then
+        printf 'stage0: apk repositories now use mirror %s\n' "$_host" >&2
+    else
+        mv "$_repos.boot" "$_repos"
+        printf 'stage0: mirror %s has no usable apk index; keeping the boot repositories\n' "$_host" >&2
+    fi
+    return 0
+}
+
 # ---------------------------------------------------------------------------
 # Thin execution wrapper: print in DRY_RUN, execute otherwise
 # ---------------------------------------------------------------------------
@@ -280,6 +314,9 @@ stage0_main() {
         stage0_rescue
         return 1
     }
+
+    # 4b) The menu's package mirror also serves stage1's Alpine packages.
+    [ "${DRY_RUN:-0}" = 1 ] || stage0_apk_use_mirror "$(stage0_config_mirror "$STAGE0_CONFIG")"
 
     # 5) Disk provision (only with a confirmed disk + firmware).
     stage0_run disk-prep "$STAGE0_DISK_PREP" "$_disk_id" "$_firmware" || {

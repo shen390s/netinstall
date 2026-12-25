@@ -40,12 +40,15 @@ DEFAULT_PROXY_ALL=''
 DEFAULT_PROXY_NO=''
 DEFAULT_PROXY_GITHUB=''
 
-# --- Package mirror for reinstall (menu prompt) ------------------------------
-# Bare hostname of a mirror with the mirror.nju.edu.cn path layout, passed to
-# reinstall.sh as --mirror: in practice a LAN pull-through cache in front of
-# nju. Pre-fills "Package mirror host" in the proxy form; the menu checks it
-# answers before the wipe confirmation. The installed OS keeps it in its
-# package sources, so clear it for a machine that will leave the LAN.
+# --- Package mirror for the install (menu prompt) ----------------------------
+# Bare hostname of a mirror with the mirror.nju.edu.cn path layout: in
+# practice a LAN pull-through cache in front of nju. Pre-fills "Package mirror
+# host" in the proxy form; the menu checks it answers before the wipe
+# confirmation. The value chosen in the menu then serves stage1's Alpine
+# packages (stage0 rewrites its apk repositories before setup-disk), reinstall
+# (--mirror) and the BSD images, so ALPINE_MIRROR / BSD_MIRROR below are not
+# needed for that. The installed OS keeps it in its package sources, so clear
+# it for a machine that will leave the LAN.
 # e.g. mirror.shenrs.eu
 DEFAULT_MIRROR=''
 
